@@ -1,0 +1,32 @@
+{
+  "name": "artforge-ai",
+  "version": "1.0.0",
+  "description": "Logiciel de peinture numerique pour Windows (calques, pinceaux) avec generation et edition d'images via Google Vertex AI (Imagen)",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win"
+  },
+  "author": "",
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "google-auth-library": "^9.14.1"
+  },
+  "devDependencies": {
+    "electron": "^32.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.local.artforge-ai",
+    "productName": "ArtForge AI",
+    "win": {
+      "target": "nsis"
+    },
+    "files": [
+      "electron/**/*",
+      "src/**/*",
+      "package.json"
+    ]
+  }
+}
