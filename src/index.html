@@ -15,10 +15,6 @@
       <button class="tab-btn" data-tab="edit"><span class="icon"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11.3 2.8a1.6 1.6 0 0 1 2.3 0l1.6 1.6a1.6 1.6 0 0 1 0 2.3L6.5 15.4 2.6 16.4l1-3.9z"/></svg></span>Editer</button>
     </div>
     <div class="toolbar-group">
-      <button id="btn-undo" title="Annuler (Ctrl+Z)"><span class="icon"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.2a6 6 0 1 1 1.8 4.3"/><polyline points="4 3.5 4 8.2 8.7 8.2"/></svg></span>Annuler</button>
-      <button id="btn-redo" title="Retablir (Ctrl+Y)"><span class="icon"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 8.2a6 6 0 1 0-1.8 4.3"/><polyline points="14 3.5 14 8.2 9.3 8.2"/></svg></span>Retablir</button>
-    </div>
-    <div class="toolbar-group">
       <button id="btn-zoom-out" title="Zoom arriere">-</button>
       <span id="zoom-label">100%</span>
       <button id="btn-zoom-in" title="Zoom avant">+</button>
@@ -26,7 +22,6 @@
     </div>
     <div class="toolbar-group toolbar-right">
       <span id="canvas-size-label" class="muted"></span>
-      <button id="btn-settings" title="Parametres"><span class="icon"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="2.6"/><path d="M9 2.3v2.1M9 13.6v2.1M2.3 9h2.1M13.6 9h2.1M4.3 4.3l1.5 1.5M12.2 12.2l1.5 1.5M13.7 4.3l-1.5 1.5M5.8 12.2l-1.5 1.5"/></svg></span>Parametres</button>
     </div>
   </header>
 
@@ -121,33 +116,6 @@
         <p class="hint">Le resultat choisi est fusionne avec des bords doux dans le canevas, uniquement dans la zone peinte.</p>
       </section>
     </aside>
-  </div>
-</div>
-
-<!-- Modale: Parametres -->
-<div id="modal-settings" class="modal hidden">
-  <div class="modal-box">
-    <h2>Parametres Google AI</h2>
-
-    <label>Cle API</label>
-    <input type="password" id="set-api-key" placeholder="AIzaSy..." autocomplete="off" />
-    <p class="hint">Obtenez une cle sur aistudio.google.com/apikey.</p>
-
-    <label>Modele de generation</label>
-    <input type="text" id="set-model-generate" placeholder="gemini-3-pro-image-preview" />
-
-    <label>Modele d'edition</label>
-    <input type="text" id="set-model-edit" placeholder="gemini-3-pro-image-preview" />
-
-    <div class="row-buttons">
-      <button id="btn-test-auth">Tester la connexion</button>
-      <span id="settings-test-status" class="status-line"></span>
-    </div>
-
-    <div class="modal-actions">
-      <button id="settings-cancel">Fermer</button>
-      <button id="settings-save" class="primary">Enregistrer</button>
-    </div>
   </div>
 </div>
 

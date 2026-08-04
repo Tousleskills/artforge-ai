@@ -1,10 +1,7 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
-const {
-  loadSettings,
-  saveSettings,
-} = require('./settingsStore');
-const { generateImages, editImage, testAuth } = require('./vertexClient');
+const { loadSettings } = require('./settingsStore');
+const { generateImages, editImage } = require('./vertexClient');
 
 let mainWindow;
 
@@ -37,21 +34,7 @@ app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) createWindow();
 });
 
-// ---------- Settings ----------
-
-ipcMain.handle('settings:load', () => loadSettings());
-
-ipcMain.handle('settings:save', (_evt, settings) => {
-  saveSettings(settings);
-  return { ok: true };
-});
-
 // ---------- Vertex AI ----------
-
-ipcMain.handle('vertex:testAuth', async () => {
-  const settings = loadSettings();
-  return testAuth(settings);
-});
 
 ipcMain.handle('vertex:generate', async (_evt, params) => {
   const settings = loadSettings();

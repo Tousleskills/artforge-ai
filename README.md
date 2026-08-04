@@ -10,7 +10,6 @@ avec un choix de style (pixel art / peinture a la main) et de palette de couleur
   (rendu lisse, coups de pinceau visibles).
 - Choix d'une palette de couleurs nommee, injectee dans le prompt pour guider les
   couleurs generees.
-- Canevas en resolution libre (presets 768/1024/1536 ou taille personnalisee).
 - Generation d'image par prompt texte : chaque resultat choisi remplace le contenu du
   canevas.
 - Edition IA par masque peint a bords doux (inpainting) : peindre une zone du canevas et
@@ -26,10 +25,31 @@ avec un choix de style (pixel art / peinture a la main) et de palette de couleur
 
 1. Allez sur [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
 2. Copiez une cle existante ou cliquez sur **Create API key**.
-3. Dans l'app, ouvrez **Parametres** et collez la cle dans le champ **Cle API**.
 
 > ⚠️ Chaque generation ou edition d'image est un appel a une API payante. Consultez la
 > tarification des modeles Gemini Image avant une utilisation intensive.
+
+### Configurer la cle API
+
+L'application n'a pas d'ecran de parametres : la configuration se fait en editant directement
+le fichier `settings.json` du dossier de donnees utilisateur :
+
+```
+%APPDATA%\artforge-ai\settings.json
+```
+
+Creez ce fichier (et le dossier `artforge-ai` si besoin) avec ce contenu, en remplacant la
+cle par la votre :
+
+```json
+{
+  "apiKey": "VOTRE_CLE_API",
+  "generateModel": "gemini-3-pro-image-preview",
+  "editModel": "gemini-3-pro-image-preview"
+}
+```
+
+Redemarrez l'application apres toute modification de ce fichier.
 
 ## Installation
 
@@ -39,15 +59,11 @@ npm install
 
 ## Lancement
 
+Configurez d'abord `settings.json` comme decrit ci-dessus, puis :
+
 ```bash
 npm start
 ```
-
-Au premier lancement, ouvrez **Parametres** (en haut a droite) et collez votre cle API (des
-noms de modeles par defaut sont deja proposes : `gemini-3-pro-image-preview`).
-
-Cliquez sur **Tester la connexion** pour verifier que l'authentification fonctionne, puis
-**Enregistrer**.
 
 ## Utilisation
 

@@ -237,32 +237,6 @@ input[type="range"] {
 .result-thumb img { width: 100%; display: block; }
 .result-thumb:hover { border-color: var(--accent); }
 
-.modal {
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,0.55);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 50;
-}
-.modal.hidden { display: none; }
-.modal-box {
-  background: var(--bg-1);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 20px 24px;
-  width: 420px;
-  max-width: 90vw;
-}
-.modal-box h2 { margin: 0 0 12px; font-size: 15px; }
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 18px;
-}
-
 .toast {
   position: fixed;
   bottom: 20px;

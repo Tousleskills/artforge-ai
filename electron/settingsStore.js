@@ -23,10 +23,4 @@ function loadSettings() {
   }
 }
 
-function saveSettings(settings) {
-  const merged = { ...loadSettings(), ...settings };
-  fs.writeFileSync(getSettingsPath(), JSON.stringify(merged, null, 2), 'utf-8');
-  return merged;
-}
-
-module.exports = { loadSettings, saveSettings, DEFAULTS };
+module.exports = { loadSettings, DEFAULTS };

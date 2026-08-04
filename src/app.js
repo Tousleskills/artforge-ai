@@ -118,53 +118,12 @@
   document.getElementById('btn-zoom-out').addEventListener('click', () => { canvas.setZoom(canvas.zoom / 1.25); updateZoomLabel(); });
   document.getElementById('btn-zoom-fit').addEventListener('click', () => { canvas.fitToWindow(); updateZoomLabel(); });
 
-  // ---------- Undo / redo ----------
+  // ---------- Undo / redo (raccourcis clavier uniquement) ----------
 
-  document.getElementById('btn-undo').addEventListener('click', () => { canvas.undo(); updateSizeLabel(); });
-  document.getElementById('btn-redo').addEventListener('click', () => { canvas.redo(); updateSizeLabel(); });
   window.addEventListener('keydown', (e) => {
     if (!e.ctrlKey) return;
     if (e.key === 'z') { canvas.undo(); updateSizeLabel(); e.preventDefault(); }
     if (e.key === 'y') { canvas.redo(); updateSizeLabel(); e.preventDefault(); }
-  });
-
-  // ---------- Parametres ----------
-
-  const modalSettings = document.getElementById('modal-settings');
-
-  async function openSettings() {
-    const s = await window.api.settings.load();
-    document.getElementById('set-api-key').value = s.apiKey || '';
-    document.getElementById('set-model-generate').value = s.generateModel || 'gemini-3-pro-image-preview';
-    document.getElementById('set-model-edit').value = s.editModel || 'gemini-3-pro-image-preview';
-    setStatus(document.getElementById('settings-test-status'), '');
-    modalSettings.classList.remove('hidden');
-  }
-
-  function readSettingsForm() {
-    return {
-      apiKey: document.getElementById('set-api-key').value.trim(),
-      generateModel: document.getElementById('set-model-generate').value.trim() || 'gemini-3-pro-image-preview',
-      editModel: document.getElementById('set-model-edit').value.trim() || 'gemini-3-pro-image-preview',
-    };
-  }
-
-  document.getElementById('btn-settings').addEventListener('click', openSettings);
-  document.getElementById('settings-cancel').addEventListener('click', () => modalSettings.classList.add('hidden'));
-
-  document.getElementById('btn-test-auth').addEventListener('click', async () => {
-    const statusEl = document.getElementById('settings-test-status');
-    setStatus(statusEl, 'Verification...', null);
-    await window.api.settings.save(readSettingsForm());
-    const result = await window.api.vertex.testAuth();
-    if (result.ok) setStatus(statusEl, 'Connexion reussie.', 'success');
-    else setStatus(statusEl, result.error, 'error');
-  });
-
-  document.getElementById('settings-save').addEventListener('click', async () => {
-    await window.api.settings.save(readSettingsForm());
-    toast('Parametres enregistres.');
-    modalSettings.classList.add('hidden');
   });
 
   // ---------- Onglets IA ----------

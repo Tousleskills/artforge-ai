@@ -1,25 +1,6 @@
 function assertConfigured(settings) {
   if (!settings.apiKey || !settings.apiKey.trim()) {
-    throw new Error('Aucune cle API renseignee. Ouvrez Parametres.');
-  }
-}
-
-async function testAuth(settings) {
-  try {
-    assertConfigured(settings);
-    const model = settings.generateModel || 'gemini-3-pro-image-preview';
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}`, {
-      headers: { 'x-goog-api-key': settings.apiKey.trim() },
-    });
-    if (!res.ok) {
-      const text = await res.text();
-      let msg = `Erreur HTTP ${res.status}`;
-      try { msg = JSON.parse(text).error.message; } catch { /* ignore */ }
-      throw new Error(msg);
-    }
-    return { ok: true };
-  } catch (err) {
-    return { ok: false, error: err.message || String(err) };
+    throw new Error("Aucune cle API renseignee. Ajoutez 'apiKey' dans le fichier settings.json de l'application.");
   }
 }
 
@@ -126,4 +107,4 @@ async function editImage(settings, params) {
   return callGenerateContent(settings, settings.editModel, body);
 }
 
-module.exports = { generateImages, editImage, testAuth };
+module.exports = { generateImages, editImage };
