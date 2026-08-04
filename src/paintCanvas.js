@@ -97,6 +97,16 @@ class PaintCanvas {
       el.height = h;
     }
     this.renderChecker();
+    this.recenter();
+  }
+
+  // Centre le canevas dans sa zone de defilement, y compris quand il depasse
+  // la zone visible (le defilement demarre alors au milieu plutot qu'en haut a gauche).
+  recenter() {
+    const container = this.viewCanvasEl.closest('#canvas-scroll');
+    if (!container) return;
+    container.scrollLeft = Math.max(0, (container.scrollWidth - container.clientWidth) / 2);
+    container.scrollTop = Math.max(0, (container.scrollHeight - container.clientHeight) / 2);
   }
 
   // ---------- Rendu ----------

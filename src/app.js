@@ -248,6 +248,10 @@
     }
   });
 
+  // ---------- Recentrage ----------
+
+  window.addEventListener('resize', () => canvas.recenter());
+
   // ---------- Initialisation ----------
 
   updateSizeLabel();
