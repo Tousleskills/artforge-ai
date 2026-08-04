@@ -270,6 +270,6 @@
 
   updateSizeLabel();
   updateZoomLabel();
-  paletteSelect.value = 'none';
+  paletteSelect.value = 'automne';
   renderPalettePreview();
 })();
