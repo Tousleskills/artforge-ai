@@ -52,27 +52,6 @@
         <div id="palette-preview" class="palette-preview"></div>
       </div>
 
-      <div class="panel-section hidden" id="mask-section">
-        <h3>Masque</h3>
-        <button class="mask-toggle-btn" id="btn-mask-tool" title="Peindre un masque pour l'edition"><span class="icon"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="2.8" width="12.4" height="12.4" rx="2" stroke-dasharray="3 2.4"/></svg></span>Peindre le masque</button>
-
-        <label>Taille du masque (<span id="mask-size-val">40</span> px)</label>
-        <input type="range" id="mask-size" min="8" max="300" value="40" />
-      </div>
-    </aside>
-
-    <main id="canvas-area">
-      <div id="canvas-scroll">
-        <div id="canvas-stack">
-          <canvas id="checker-canvas"></canvas>
-          <canvas id="view-canvas"></canvas>
-          <canvas id="mask-canvas"></canvas>
-          <canvas id="cursor-canvas"></canvas>
-        </div>
-      </div>
-    </main>
-
-    <aside id="ai-panel">
       <section id="tab-generate" class="tab-panel active">
         <label>Prompt</label>
         <textarea id="gen-prompt" rows="4" placeholder="ex: portrait fantasy peint a la main, eclairage dramatique"></textarea>
@@ -96,7 +75,12 @@
       </section>
 
       <section id="tab-edit" class="tab-panel">
-        <p class="hint">Activez <strong>Peindre le masque</strong> dans le panneau de gauche et peignez la zone a modifier sur le canevas, puis decrivez le changement souhaite.</p>
+        <button class="mask-toggle-btn" id="btn-mask-tool" title="Peindre un masque pour l'edition"><span class="icon"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="2.8" width="12.4" height="12.4" rx="2" stroke-dasharray="3 2.4"/></svg></span>Peindre le masque</button>
+
+        <label>Taille du masque (<span id="mask-size-val">40</span> px)</label>
+        <input type="range" id="mask-size" min="8" max="300" value="40" />
+
+        <p class="hint">Peignez la zone a modifier sur le canevas, puis decrivez le changement souhaite.</p>
 
         <label>Mode d'edition</label>
         <select id="edit-mode">
@@ -116,6 +100,17 @@
         <p class="hint">Le resultat choisi est fusionne avec des bords doux dans le canevas, uniquement dans la zone peinte.</p>
       </section>
     </aside>
+
+    <main id="canvas-area">
+      <div id="canvas-scroll">
+        <div id="canvas-stack">
+          <canvas id="checker-canvas"></canvas>
+          <canvas id="view-canvas"></canvas>
+          <canvas id="mask-canvas"></canvas>
+          <canvas id="cursor-canvas"></canvas>
+        </div>
+      </div>
+    </main>
   </div>
 </div>
 

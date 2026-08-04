@@ -128,15 +128,12 @@
 
   // ---------- Onglets IA ----------
 
-  const maskSection = document.getElementById('mask-section');
-
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
       document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
       btn.classList.add('active');
       document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
-      maskSection.classList.toggle('hidden', btn.dataset.tab !== 'edit');
       if (btn.dataset.tab !== 'edit') deactivateMaskTool();
     });
   });
