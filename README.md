@@ -1,22 +1,21 @@
 # ArtForge AI
 
-Application de bureau Windows (Electron) pour peindre numeriquement a la main, et
-generer / editer des images avec les modeles d'image de Google (Gemini 3 Pro Image,
-alias "Nano Banana Pro") via l'API Gemini.
+Application de bureau Windows (Electron) pour generer et editer des images avec les
+modeles d'image de Google (Gemini 3 Pro Image, alias "Nano Banana Pro") via l'API Gemini,
+avec un choix de style (pixel art / peinture a la main) et de palette de couleurs.
 
 ## Fonctionnalites
 
-- Editeur de peinture par calques : pinceau rond (durete reglable), pinceau texture (grain),
-  outil d'estompage/melange des couleurs, gomme, pipette, zoom, annuler/retablir.
-- Calques multiples : ajout, suppression, reordonnancement, opacite par calque, fusion,
-  visibilite.
+- Choix de style : **Pixel Art** (rendu blocky post-traite) ou **Peinture a la main**
+  (rendu lisse, coups de pinceau visibles).
+- Choix d'une palette de couleurs nommee, injectee dans le prompt pour guider les
+  couleurs generees.
 - Canevas en resolution libre (presets 768/1024/1536 ou taille personnalisee).
-- Generation d'image par prompt texte : chaque resultat choisi est ajoute comme nouveau
-  calque, ajuste au canevas.
-- Edition IA par masque peint a bords doux (inpainting) : peindre une zone avec les reglages
-  de pinceau habituels et decrire le changement souhaite (ajouter/remplacer ou supprimer un
-  element) ; le resultat est fusionne avec un fondu doux dans le calque actif, uniquement dans
-  la zone peinte.
+- Generation d'image par prompt texte : chaque resultat choisi remplace le contenu du
+  canevas.
+- Edition IA par masque peint a bords doux (inpainting) : peindre une zone du canevas et
+  decrire le changement souhaite (ajouter/remplacer ou supprimer un element) ; le resultat
+  est fusionne avec un fondu doux, uniquement dans la zone peinte.
 
 ## Prerequis
 
@@ -53,15 +52,16 @@ Cliquez sur **Tester la connexion** pour verifier que l'authentification fonctio
 ## Utilisation
 
 - **Nouveau** cree un canevas (choix d'un format ou taille personnalisee).
-- Dessinez avec les outils et reglages de pinceau de la colonne de gauche ; organisez votre
-  travail avec le panneau **Calques**.
+- Dans la colonne de gauche, choisissez un **Style** (Pixel Art / Peinture a la main) et
+  optionnellement une **Palette** de couleurs a respecter.
 - Onglet **Generer** : decrivez l'image souhaitee, choisissez le format et le nombre de
-  variantes, puis **Generer**. Cliquez sur une vignette pour l'ajouter comme nouveau calque.
+  variantes, puis **Generer**. Cliquez sur une vignette pour la charger dans le canevas
+  (remplace le contenu existant).
 - Onglet **Editer** : cliquez sur **Peindre le masque**, peignez la zone a modifier sur le
   canevas, decrivez le changement, puis **Appliquer**. Cliquez sur une des variantes
-  proposees pour la fusionner dans le calque actif, uniquement dans la zone masquee.
-- **Exporter PNG** enregistre le rendu final (tous calques visibles fusionnes).
-- **Enregistrer / Ouvrir** sauvegarde un projet complet (tous les calques) au format JSON.
+  proposees pour l'appliquer, uniquement dans la zone masquee.
+- **Exporter PNG** enregistre l'image du canevas.
+- **Enregistrer / Ouvrir** sauvegarde un projet (image + dimensions) au format JSON.
 
 ## Construire un installeur Windows (optionnel)
 

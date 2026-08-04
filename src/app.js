@@ -6,8 +6,6 @@
     cursorCanvasEl: document.getElementById('cursor-canvas'),
   });
 
-  const recentColors = [];
-
   // ---------- Utilitaires UI ----------
 
   function toast(message, isError = false) {
@@ -25,17 +23,6 @@
     if (kind) el.classList.add(kind);
   }
 
-  function hexToRgba(hex, alpha = 255) {
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
-    return [r, g, b, alpha];
-  }
-
-  function rgbaToHex([r, g, b]) {
-    return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
-  }
-
   function updateSizeLabel() {
     document.getElementById('canvas-size-label').textContent = `${canvas.width} x ${canvas.height} px`;
   }
@@ -44,137 +31,86 @@
     document.getElementById('zoom-label').textContent = `${Math.round(canvas.zoom * 100)}%`;
   }
 
-  function addRecentColor(rgba) {
-    const hex = rgbaToHex(rgba);
-    const existing = recentColors.indexOf(hex);
-    if (existing !== -1) recentColors.splice(existing, 1);
-    recentColors.unshift(hex);
-    if (recentColors.length > 16) recentColors.pop();
-    renderRecentColors();
+  async function confirmReplaceIfNeeded() {
+    if (!canvas.hasContent()) return true;
+    return confirm('Remplacer le contenu actuel du canevas ?');
   }
 
-  function renderRecentColors() {
-    const container = document.getElementById('recent-colors');
+  // ---------- Style et palette ----------
+
+  const paletteSelect = document.getElementById('palette-select');
+  for (const id of Object.keys(window.PALETTES)) {
+    const opt = document.createElement('option');
+    opt.value = id;
+    opt.textContent = window.PALETTES[id].label;
+    paletteSelect.appendChild(opt);
+  }
+
+  function renderPalettePreview() {
+    const container = document.getElementById('palette-preview');
     container.innerHTML = '';
-    for (const hex of recentColors) {
+    const palette = getSelectedPalette();
+    if (!palette) return;
+    for (const color of palette.colors) {
       const sw = document.createElement('div');
-      sw.className = 'swatch';
-      sw.style.background = hex;
-      sw.title = hex;
-      sw.addEventListener('click', () => selectColor(hex));
+      sw.className = 'palette-swatch';
+      sw.style.background = color.hex;
+      sw.title = `${color.name} (${color.hex})`;
       container.appendChild(sw);
     }
   }
+  paletteSelect.addEventListener('change', renderPalettePreview);
 
-  function selectColor(hex) {
-    document.getElementById('color-picker').value = hex;
-    canvas.brush.color = hexToRgba(hex, 255);
+  function getSelectedStyle() {
+    return document.querySelector('input[name="art-style"]:checked').value;
   }
 
-  // ---------- Outils ----------
+  function getSelectedPalette() {
+    const id = paletteSelect.value;
+    return id === 'none' ? null : window.PALETTES[id];
+  }
 
-  document.querySelectorAll('.tool-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.tool-btn').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
-      canvas.tool = btn.dataset.tool;
-    });
+  function buildStyleAndPaletteSuffix() {
+    const style = getSelectedStyle();
+    const styleText = style === 'pixel-art'
+      ? ' Style pixel art retro, formes simples, contours nets, sans degrades lisses.'
+      : ' Style peinture numerique a la main, coups de pinceau visibles, rendu artistique et texture.';
+    const palette = getSelectedPalette();
+    const paletteText = palette
+      ? ` Utilise uniquement cette palette de couleurs : ${palette.colors.map((c) => `${c.name} (${c.hex})`).join(', ')}.`
+      : '';
+    return styleText + paletteText;
+  }
+
+  async function applyStylePostProcessing(dataUrl) {
+    if (getSelectedStyle() !== 'pixel-art') return dataUrl;
+    return ImageUtils.pixelateForStyle(dataUrl, 64);
+  }
+
+  // ---------- Masque IA ----------
+
+  let maskActive = false;
+  const maskToggleBtn = document.getElementById('btn-mask-tool');
+
+  maskToggleBtn.addEventListener('click', () => {
+    maskActive = !maskActive;
+    maskToggleBtn.classList.toggle('active', maskActive);
+    canvas.setMaskMode(maskActive);
   });
 
-  // ---------- Reglages pinceau ----------
+  function deactivateMaskTool() {
+    maskActive = false;
+    maskToggleBtn.classList.remove('active');
+    canvas.setMaskMode(false);
+  }
 
-  document.getElementById('brush-type').addEventListener('change', (e) => {
-    canvas.brush.type = e.target.value;
+  const maskSizeInput = document.getElementById('mask-size');
+  maskSizeInput.addEventListener('input', (e) => {
+    canvas.setMaskBrushSize(parseInt(e.target.value, 10));
+    document.getElementById('mask-size-val').textContent = e.target.value;
   });
-
-  const sizeInput = document.getElementById('brush-size');
-  sizeInput.addEventListener('input', (e) => {
-    canvas.brush.size = parseInt(e.target.value, 10);
-    document.getElementById('brush-size-val').textContent = e.target.value;
-  });
-
-  const opacityInput = document.getElementById('brush-opacity');
-  opacityInput.addEventListener('input', (e) => {
-    canvas.brush.opacity = parseInt(e.target.value, 10) / 100;
-    document.getElementById('brush-opacity-val').textContent = e.target.value;
-  });
-
-  const hardnessInput = document.getElementById('brush-hardness');
-  hardnessInput.addEventListener('input', (e) => {
-    canvas.brush.hardness = parseInt(e.target.value, 10) / 100;
-    document.getElementById('brush-hardness-val').textContent = e.target.value;
-  });
-
-  document.getElementById('color-picker').addEventListener('input', (e) => {
-    canvas.brush.color = hexToRgba(e.target.value, 255);
-  });
-  document.getElementById('color-picker').addEventListener('change', (e) => {
-    addRecentColor(hexToRgba(e.target.value, 255));
-  });
-
-  canvas.onPixelPicked = (rgba) => {
-    selectColor(rgbaToHex(rgba));
-    addRecentColor(rgba);
-  };
 
   canvas.onMaskChange = () => {};
-
-  // ---------- Calques ----------
-
-  function renderLayers() {
-    const container = document.getElementById('layers-list');
-    container.innerHTML = '';
-    const ordered = canvas.layers.slice().reverse();
-    for (const layer of ordered) {
-      const row = document.createElement('div');
-      row.className = 'layer-row' + (layer.id === canvas.activeLayerId ? ' active' : '');
-
-      const visChk = document.createElement('input');
-      visChk.type = 'checkbox';
-      visChk.checked = layer.visible;
-      visChk.title = 'Visible';
-      visChk.addEventListener('click', (e) => e.stopPropagation());
-      visChk.addEventListener('change', () => canvas.toggleLayerVisibility(layer.id));
-
-      const name = document.createElement('span');
-      name.className = 'layer-name';
-      name.textContent = layer.name;
-
-      const opacity = document.createElement('input');
-      opacity.type = 'range';
-      opacity.min = '0';
-      opacity.max = '100';
-      opacity.value = String(Math.round(layer.opacity * 100));
-      opacity.title = 'Opacite du calque';
-      opacity.addEventListener('click', (e) => e.stopPropagation());
-      opacity.addEventListener('input', (e) => canvas.setLayerOpacity(layer.id, parseInt(e.target.value, 10) / 100));
-
-      const upBtn = document.createElement('button');
-      upBtn.textContent = '▲';
-      upBtn.title = 'Monter';
-      upBtn.addEventListener('click', (e) => { e.stopPropagation(); canvas.moveLayer(layer.id, 1); });
-
-      const downBtn = document.createElement('button');
-      downBtn.textContent = '▼';
-      downBtn.title = 'Descendre';
-      downBtn.addEventListener('click', (e) => { e.stopPropagation(); canvas.moveLayer(layer.id, -1); });
-
-      const delBtn = document.createElement('button');
-      delBtn.textContent = '✕';
-      delBtn.title = 'Supprimer';
-      delBtn.addEventListener('click', (e) => { e.stopPropagation(); canvas.removeLayer(layer.id); });
-
-      row.addEventListener('click', () => canvas.setActiveLayer(layer.id));
-
-      row.append(visChk, name, opacity, upBtn, downBtn, delBtn);
-      container.appendChild(row);
-    }
-  }
-
-  canvas.onLayersChanged = renderLayers;
-
-  document.getElementById('btn-add-layer').addEventListener('click', () => canvas.addLayer());
-  document.getElementById('btn-merge-layer').addEventListener('click', () => canvas.mergeDown(canvas.activeLayerId));
 
   // ---------- Zoom ----------
 
@@ -267,12 +203,13 @@
   });
 
   document.getElementById('btn-import-image').addEventListener('click', async () => {
+    if (!(await confirmReplaceIfNeeded())) return;
     const result = await window.api.file.importImage();
     if (!result.ok) return;
     try {
       const img = await ImageUtils.loadImageFromDataUrl(result.dataUrl);
-      canvas.addLayerFromImage(img, 'Image importee');
-      toast('Image importee comme nouveau calque.');
+      canvas.loadSingleImage(img);
+      toast('Image importee.');
     } catch (err) {
       toast(`Echec de l'import : ${err.message || err}`, true);
     }
@@ -282,12 +219,7 @@
     const payload = {
       width: canvas.width,
       height: canvas.height,
-      layers: canvas.layers.map((l) => ({
-        name: l.name,
-        opacity: l.opacity,
-        visible: l.visible,
-        dataUrl: l.canvas.toDataURL('image/png'),
-      })),
+      dataUrl: canvas.exportFlattenedPNG(),
     };
     const result = await window.api.project.save({ json: JSON.stringify(payload), suggestedName: 'projet.artforge.json' });
     if (result.ok) toast(`Projet enregistre : ${result.path}`);
@@ -315,6 +247,7 @@
       document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
       btn.classList.add('active');
       document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+      if (btn.dataset.tab !== 'edit') deactivateMaskTool();
     });
   });
 
@@ -330,33 +263,37 @@
     if (!prompt) { setStatus(statusEl, 'Veuillez saisir un prompt.', 'error'); return; }
 
     resultsEl.innerHTML = '';
-    setStatus(statusEl, 'Generation en cours (appel Vertex AI)...', null);
+    setStatus(statusEl, 'Generation en cours...', null);
     document.getElementById('btn-generate').disabled = true;
 
     try {
-      const result = await window.api.vertex.generate({ prompt, sampleCount, aspectRatio });
+      const fullPrompt = prompt + buildStyleAndPaletteSuffix();
+      const result = await window.api.vertex.generate({ prompt: fullPrompt, sampleCount, aspectRatio });
       if (!result.ok) { setStatus(statusEl, result.error, 'error'); return; }
       if (result.images.length === 0) { setStatus(statusEl, 'Aucune image renvoyee.', 'error'); return; }
 
-      setStatus(statusEl, `${result.images.length} image(s) generee(s). Cliquez pour ajouter comme calque.`, 'success');
+      setStatus(statusEl, `${result.images.length} image(s) generee(s). Cliquez pour charger dans le canevas.`, 'success');
 
-      result.images.forEach((dataUrl) => {
+      for (const rawDataUrl of result.images) {
+        const dataUrl = await applyStylePostProcessing(rawDataUrl);
         const thumb = document.createElement('div');
         thumb.className = 'result-thumb';
         const img = document.createElement('img');
         img.src = dataUrl;
         thumb.appendChild(img);
         thumb.addEventListener('click', async () => {
+          if (!(await confirmReplaceIfNeeded())) return;
           try {
             const loaded = await ImageUtils.loadImageFromDataUrl(dataUrl);
-            canvas.addLayerFromImage(loaded, 'Genere IA');
-            toast('Image ajoutee comme nouveau calque.');
+            canvas.loadSingleImage(loaded);
+            updateSizeLabel();
+            toast('Image chargee dans le canevas.');
           } catch (err) {
             toast(`Echec du chargement : ${err.message || err}`, true);
           }
         });
         resultsEl.appendChild(thumb);
-      });
+      }
     } catch (err) {
       setStatus(statusEl, err.message || String(err), 'error');
     } finally {
@@ -378,15 +315,16 @@
     if (editMode === 'inpainting-insert' && !prompt) { setStatus(statusEl, 'Veuillez decrire ce qui doit apparaitre.', 'error'); return; }
 
     resultsEl.innerHTML = '';
-    setStatus(statusEl, 'Edition en cours (appel Vertex AI)...', null);
+    setStatus(statusEl, 'Edition en cours...', null);
     document.getElementById('btn-apply-edit').disabled = true;
 
     try {
       const { dataUrl: baseImage, apiWidth, apiHeight } = canvas.exportForApi(1024);
       const maskImage = canvas.exportMaskForApi(apiWidth, apiHeight);
+      const fullPrompt = prompt + buildStyleAndPaletteSuffix();
 
       const result = await window.api.vertex.edit({
-        prompt,
+        prompt: fullPrompt,
         imageBase64: baseImage,
         maskBase64: maskImage,
         editMode,
@@ -397,7 +335,8 @@
 
       setStatus(statusEl, `${result.images.length} variante(s). Cliquez pour appliquer sur la zone masquee.`, 'success');
 
-      result.images.forEach((dataUrl) => {
+      for (const rawDataUrl of result.images) {
+        const dataUrl = await applyStylePostProcessing(rawDataUrl);
         const thumb = document.createElement('div');
         thumb.className = 'result-thumb';
         const img = document.createElement('img');
@@ -406,14 +345,15 @@
         thumb.addEventListener('click', async () => {
           try {
             const loaded = await ImageUtils.loadImageFromDataUrl(dataUrl);
-            canvas.mergeApiResultIntoActiveLayer(loaded);
+            canvas.mergeMaskedResult(loaded);
+            deactivateMaskTool();
             toast('Edition appliquee a la zone masquee.');
           } catch (err) {
             toast(`Echec de l'application : ${err.message || err}`, true);
           }
         });
         resultsEl.appendChild(thumb);
-      });
+      }
     } catch (err) {
       setStatus(statusEl, err.message || String(err), 'error');
     } finally {
@@ -425,5 +365,6 @@
 
   updateSizeLabel();
   updateZoomLabel();
-  renderLayers();
+  paletteSelect.value = 'none';
+  renderPalettePreview();
 })();

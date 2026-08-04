@@ -1,5 +1,6 @@
-// Moteur de peinture numerique : calques, pinceaux (rond / texture / estompage),
-// gomme, pipette, masque IA a bords doux, undo/redo.
+// Moteur de canevas mono-image : affichage, masque IA a bords doux, undo/redo.
+// Toute la peinture manuelle a ete retiree : ce canevas sert de support de
+// visualisation et d'edition assistee par IA (generation + inpainting par masque).
 
 function cloneCanvas(src) {
   const c = document.createElement('canvas');
@@ -22,23 +23,15 @@ class PaintCanvas {
     this.cursorCtx = cursorCanvasEl.getContext('2d');
 
     this.zoom = 1;
-    this.tool = 'brush';
-    this.brush = { type: 'round', size: 36, opacity: 1, hardness: 0.85, color: [30, 30, 30, 255] };
-
-    this.layers = [];
-    this.activeLayerId = null;
-    this._nextId = 1;
+    this.maskMode = false;
+    this.brush = { size: 40, hardness: 0.75, opacity: 1 };
 
     this.undoStack = [];
     this.redoStack = [];
-
-    this.onLayersChanged = null;
-    this.onPixelPicked = null;
-    this.onMaskChange = null;
-
-    this._maskHasContent = false;
     this.drawing = false;
     this._lastPoint = null;
+
+    this.onMaskChange = null;
 
     this._bindPointerEvents();
     this.newCanvas(1024, 1024, 'transparent');
@@ -49,21 +42,23 @@ class PaintCanvas {
   newCanvas(width, height, background = 'transparent') {
     this.width = width;
     this.height = height;
-    this.layers = [];
-    this._nextId = 1;
+
+    this.imageCanvas = document.createElement('canvas');
+    this.imageCanvas.width = width;
+    this.imageCanvas.height = height;
+    this.imageCtx = this.imageCanvas.getContext('2d');
+    if (background === 'white') {
+      this.imageCtx.fillStyle = '#ffffff';
+      this.imageCtx.fillRect(0, 0, width, height);
+    }
+
     this.maskCanvasNative = document.createElement('canvas');
     this.maskCanvasNative.width = width;
     this.maskCanvasNative.height = height;
     this.maskCtxNative = this.maskCanvasNative.getContext('2d');
     this._maskHasContent = false;
 
-    const base = this._createLayer('Fond');
-    if (background === 'white') {
-      base.ctx.fillStyle = '#ffffff';
-      base.ctx.fillRect(0, 0, width, height);
-    }
-    this.layers.push(base);
-    this.activeLayerId = base.id;
+    this.brush.size = Math.max(16, Math.round(Math.min(width, height) * 0.06));
 
     this.undoStack = [];
     this.redoStack = [];
@@ -71,7 +66,7 @@ class PaintCanvas {
     this._fitZoom();
     this._resizeCanvases();
     this.render();
-    this._notifyLayers();
+    this.renderMaskOverlay();
   }
 
   _fitZoom() {
@@ -94,33 +89,6 @@ class PaintCanvas {
     this.render();
   }
 
-  async loadProject({ width, height, layers }) {
-    this.width = width;
-    this.height = height;
-    this.maskCanvasNative = document.createElement('canvas');
-    this.maskCanvasNative.width = width;
-    this.maskCanvasNative.height = height;
-    this.maskCtxNative = this.maskCanvasNative.getContext('2d');
-    this._maskHasContent = false;
-
-    this.layers = [];
-    for (const ld of layers) {
-      const layer = this._createLayer(ld.name);
-      layer.opacity = ld.opacity;
-      layer.visible = ld.visible;
-      const img = await window.ImageUtils.loadImageFromDataUrl(ld.dataUrl);
-      layer.ctx.drawImage(img, 0, 0, width, height);
-      this.layers.push(layer);
-    }
-    if (this.layers.length === 0) this.layers.push(this._createLayer('Fond'));
-    this.activeLayerId = this.layers[this.layers.length - 1].id;
-
-    this.undoStack = [];
-    this.redoStack = [];
-    this.fitToWindow();
-    this._notifyLayers();
-  }
-
   _resizeCanvases() {
     const w = Math.round(this.width * this.zoom);
     const h = Math.round(this.height * this.zoom);
@@ -131,111 +99,6 @@ class PaintCanvas {
     this.renderChecker();
   }
 
-  _createLayer(name) {
-    const canvas = document.createElement('canvas');
-    canvas.width = this.width;
-    canvas.height = this.height;
-    return { id: this._nextId++, name, canvas, ctx: canvas.getContext('2d'), opacity: 1, visible: true };
-  }
-
-  _notifyLayers() {
-    if (this.onLayersChanged) this.onLayersChanged();
-  }
-
-  // ---------- Calques ----------
-
-  getActiveLayer() {
-    return this.layers.find((l) => l.id === this.activeLayerId) || this.layers[this.layers.length - 1];
-  }
-
-  addLayer(name) {
-    this.pushUndoSnapshot();
-    const layer = this._createLayer(name || `Calque ${this.layers.length + 1}`);
-    this.layers.push(layer);
-    this.activeLayerId = layer.id;
-    this.render();
-    this._notifyLayers();
-    return layer;
-  }
-
-  addLayerFromImage(img, name) {
-    this.pushUndoSnapshot();
-    const layer = this._createLayer(name || `IA ${this.layers.length + 1}`);
-    const scale = Math.min(this.width / img.width, this.height / img.height);
-    const dw = img.width * scale;
-    const dh = img.height * scale;
-    const dx = (this.width - dw) / 2;
-    const dy = (this.height - dh) / 2;
-    layer.ctx.drawImage(img, dx, dy, dw, dh);
-    this.layers.push(layer);
-    this.activeLayerId = layer.id;
-    this.render();
-    this._notifyLayers();
-    return layer;
-  }
-
-  removeLayer(id) {
-    if (this.layers.length <= 1) return;
-    this.pushUndoSnapshot();
-    this.layers = this.layers.filter((l) => l.id !== id);
-    if (this.activeLayerId === id) this.activeLayerId = this.layers[this.layers.length - 1].id;
-    this.render();
-    this._notifyLayers();
-  }
-
-  moveLayer(id, dir) {
-    const idx = this.layers.findIndex((l) => l.id === id);
-    const newIdx = idx + dir;
-    if (idx === -1 || newIdx < 0 || newIdx >= this.layers.length) return;
-    this.pushUndoSnapshot();
-    const [layer] = this.layers.splice(idx, 1);
-    this.layers.splice(newIdx, 0, layer);
-    this.render();
-    this._notifyLayers();
-  }
-
-  setLayerOpacity(id, opacity) {
-    const layer = this.layers.find((l) => l.id === id);
-    if (!layer) return;
-    layer.opacity = opacity;
-    this.render();
-  }
-
-  toggleLayerVisibility(id) {
-    const layer = this.layers.find((l) => l.id === id);
-    if (!layer) return;
-    this.pushUndoSnapshot();
-    layer.visible = !layer.visible;
-    this.render();
-    this._notifyLayers();
-  }
-
-  renameLayer(id, name) {
-    const layer = this.layers.find((l) => l.id === id);
-    if (layer) { layer.name = name; this._notifyLayers(); }
-  }
-
-  setActiveLayer(id) {
-    this.activeLayerId = id;
-    this._notifyLayers();
-  }
-
-  mergeDown(id) {
-    const idx = this.layers.findIndex((l) => l.id === id);
-    if (idx <= 0) return;
-    this.pushUndoSnapshot();
-    const top = this.layers[idx];
-    const below = this.layers[idx - 1];
-    below.ctx.save();
-    below.ctx.globalAlpha = top.opacity;
-    below.ctx.drawImage(top.canvas, 0, 0);
-    below.ctx.restore();
-    this.layers.splice(idx, 1);
-    this.activeLayerId = below.id;
-    this.render();
-    this._notifyLayers();
-  }
-
   // ---------- Rendu ----------
 
   render() {
@@ -243,12 +106,7 @@ class PaintCanvas {
     ctx.clearRect(0, 0, this.viewCanvasEl.width, this.viewCanvasEl.height);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    for (const layer of this.layers) {
-      if (!layer.visible) continue;
-      ctx.globalAlpha = layer.opacity;
-      ctx.drawImage(layer.canvas, 0, 0, this.viewCanvasEl.width, this.viewCanvasEl.height);
-    }
-    ctx.globalAlpha = 1;
+    ctx.drawImage(this.imageCanvas, 0, 0, this.viewCanvasEl.width, this.viewCanvasEl.height);
   }
 
   renderChecker() {
@@ -279,7 +137,7 @@ class PaintCanvas {
   renderCursor(x, y) {
     const ctx = this.cursorCtx;
     ctx.clearRect(0, 0, this.cursorCanvasEl.width, this.cursorCanvasEl.height);
-    if (x == null) return;
+    if (x == null || !this.maskMode) return;
     const r = (this.brush.size / 2) * this.zoom;
     ctx.strokeStyle = 'rgba(255,255,255,0.9)';
     ctx.lineWidth = 1;
@@ -295,20 +153,14 @@ class PaintCanvas {
   // ---------- Undo / redo ----------
 
   _snapshot() {
-    return {
-      width: this.width,
-      height: this.height,
-      activeLayerId: this.activeLayerId,
-      layers: this.layers.map((l) => ({ id: l.id, name: l.name, opacity: l.opacity, visible: l.visible, canvas: cloneCanvas(l.canvas) })),
-    };
+    return { width: this.width, height: this.height, canvas: cloneCanvas(this.imageCanvas) };
   }
 
   _restore(snapshot) {
     this.width = snapshot.width;
     this.height = snapshot.height;
-    this.activeLayerId = snapshot.activeLayerId;
-    this.layers = snapshot.layers.map((l) => ({ ...l, canvas: cloneCanvas(l.canvas), ctx: null }));
-    for (const l of this.layers) l.ctx = l.canvas.getContext('2d');
+    this.imageCanvas = cloneCanvas(snapshot.canvas);
+    this.imageCtx = this.imageCanvas.getContext('2d');
     this.maskCanvasNative = document.createElement('canvas');
     this.maskCanvasNative.width = this.width;
     this.maskCanvasNative.height = this.height;
@@ -317,7 +169,6 @@ class PaintCanvas {
     this._resizeCanvases();
     this.render();
     this.renderMaskOverlay();
-    this._notifyLayers();
   }
 
   pushUndoSnapshot() {
@@ -340,6 +191,16 @@ class PaintCanvas {
 
   // ---------- Masque IA ----------
 
+  setMaskMode(active) {
+    this.maskMode = active;
+    this.viewCanvasEl.style.cursor = active ? 'none' : 'default';
+    if (!active) this.renderCursor(null, null);
+  }
+
+  setMaskBrushSize(size) {
+    this.brush.size = size;
+  }
+
   clearMask() {
     this.maskCtxNative.clearRect(0, 0, this.width, this.height);
     this._maskHasContent = false;
@@ -351,153 +212,62 @@ class PaintCanvas {
     return this._maskHasContent;
   }
 
-  // ---------- Pinceaux ----------
-
-  _drawRoundDab(ctx, cx, cy, radius, hardness, color, opacity, compositeOp) {
+  _drawMaskDab(x, y) {
+    const ctx = this.maskCtxNative;
+    const radius = this.brush.size / 2;
+    const hardness = this.brush.hardness;
     ctx.save();
-    ctx.globalCompositeOperation = compositeOp;
     if (hardness >= 0.98) {
-      ctx.globalAlpha = opacity;
-      ctx.fillStyle = `rgb(${color[0]},${color[1]},${color[2]})`;
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      const grad = ctx.createRadialGradient(cx, cy, Math.max(0, radius * hardness), cx, cy, radius);
-      grad.addColorStop(0, `rgba(${color[0]},${color[1]},${color[2]},${opacity})`);
-      grad.addColorStop(1, `rgba(${color[0]},${color[1]},${color[2]},0)`);
+      const grad = ctx.createRadialGradient(x, y, Math.max(0, radius * hardness), x, y, radius);
+      grad.addColorStop(0, `rgba(255,255,255,${this.brush.opacity})`);
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
+    this._maskHasContent = true;
   }
 
-  _drawEraserDab(ctx, cx, cy, radius, hardness, opacity) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'destination-out';
-    if (hardness >= 0.98) {
-      ctx.fillStyle = `rgba(0,0,0,${opacity})`;
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      const grad = ctx.createRadialGradient(cx, cy, Math.max(0, radius * hardness), cx, cy, radius);
-      grad.addColorStop(0, `rgba(0,0,0,${opacity})`);
-      grad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  _drawTextureDab(ctx, cx, cy, radius, color, opacity, compositeOp) {
-    ctx.save();
-    ctx.globalCompositeOperation = compositeOp;
-    ctx.globalAlpha = opacity;
-    ctx.fillStyle = `rgb(${color[0]},${color[1]},${color[2]})`;
-    const count = Math.max(6, Math.floor(radius * 0.9));
-    for (let i = 0; i < count; i++) {
-      const angle = Math.random() * Math.PI * 2;
-      const dist = Math.random() * radius;
-      const dotR = Math.random() * radius * 0.14 + radius * 0.03;
-      ctx.beginPath();
-      ctx.arc(cx + Math.cos(angle) * dist, cy + Math.sin(angle) * dist, dotR, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  _stampAt(x, y) {
-    const { brush, tool } = this;
-    const radius = brush.size / 2;
-
-    if (tool === 'mask') {
-      this._drawRoundDab(this.maskCtxNative, x, y, radius, brush.hardness, [255, 255, 255], brush.opacity, 'source-over');
-      this._maskHasContent = true;
-      this.renderMaskOverlay();
-      if (this.onMaskChange) this.onMaskChange();
-      return;
-    }
-
-    const layer = this.getActiveLayer();
-    if (!layer) return;
-
-    if (tool === 'eraser') {
-      this._drawEraserDab(layer.ctx, x, y, radius, brush.hardness, brush.opacity);
-    } else if (tool === 'brush' && brush.type === 'texture') {
-      this._drawTextureDab(layer.ctx, x, y, radius, brush.color, brush.opacity, 'source-over');
-    } else if (tool === 'brush') {
-      this._drawRoundDab(layer.ctx, x, y, radius, brush.hardness, brush.color, brush.opacity, 'source-over');
-    }
-  }
-
-  _smudgeStart(x, y) {
-    const layer = this.getActiveLayer();
-    const d = Math.max(2, Math.round(this.brush.size));
-    const r = d / 2;
-    this._smudgeBuf = document.createElement('canvas');
-    this._smudgeBuf.width = d;
-    this._smudgeBuf.height = d;
-    this._smudgeBuf.getContext('2d').drawImage(layer.canvas, x - r, y - r, d, d, 0, 0, d, d);
-  }
-
-  _smudgeStep(x, y) {
-    const layer = this.getActiveLayer();
-    if (!layer || !this._smudgeBuf) return;
-    const d = this._smudgeBuf.width;
-    const r = d / 2;
-
-    layer.ctx.save();
-    layer.ctx.beginPath();
-    layer.ctx.arc(x, y, r, 0, Math.PI * 2);
-    layer.ctx.clip();
-    layer.ctx.globalAlpha = this.brush.opacity;
-    layer.ctx.drawImage(this._smudgeBuf, x - r, y - r, d, d);
-    layer.ctx.restore();
-
-    const pickupRate = 0.35;
-    const next = document.createElement('canvas');
-    next.width = d;
-    next.height = d;
-    const nctx = next.getContext('2d');
-    nctx.drawImage(layer.canvas, x - r, y - r, d, d, 0, 0, d, d);
-    nctx.globalAlpha = 1 - pickupRate;
-    nctx.drawImage(this._smudgeBuf, 0, 0);
-    this._smudgeBuf = next;
-  }
-
-  // ---------- Interaction souris ----------
+  // ---------- Interaction souris (peinture du masque uniquement) ----------
 
   _bindPointerEvents() {
     const el = this.viewCanvasEl;
     el.addEventListener('pointerdown', (e) => {
+      if (!this.maskMode) return;
       el.setPointerCapture(e.pointerId);
       this.drawing = true;
-      if (this.tool === 'brush' || this.tool === 'eraser') this.pushUndoSnapshot();
       const [x, y] = this._toNative(e);
       this._lastPoint = [x, y];
-      if (this.tool === 'brush' && this.brush.type === 'smudge') this._smudgeStart(x, y);
-      this._applyAt(x, y);
+      this._drawMaskDab(x, y);
+      this.renderMaskOverlay();
+      if (this.onMaskChange) this.onMaskChange();
     });
     el.addEventListener('pointermove', (e) => {
       const rect = el.getBoundingClientRect();
       this.renderCursor(e.clientX - rect.left, e.clientY - rect.top);
-      if (!this.drawing) return;
+      if (!this.drawing || !this.maskMode) return;
       const [x, y] = this._toNative(e);
-      this._strokeTo(x, y);
+      const [lx, ly] = this._lastPoint || [x, y];
+      const dist = Math.hypot(x - lx, y - ly);
+      const spacing = Math.max(1, this.brush.size * 0.22);
+      const steps = Math.max(1, Math.floor(dist / spacing));
+      for (let i = 1; i <= steps; i++) {
+        this._drawMaskDab(lx + ((x - lx) * i) / steps, ly + ((y - ly) * i) / steps);
+      }
+      this._lastPoint = [x, y];
+      this.renderMaskOverlay();
     });
     el.addEventListener('pointerleave', () => this.renderCursor(null, null));
     window.addEventListener('pointerup', () => {
-      if (this.drawing) {
-        this.drawing = false;
-        this._lastPoint = null;
-        this._smudgeBuf = null;
-        this.render();
-      }
+      this.drawing = false;
+      this._lastPoint = null;
     });
   }
 
@@ -508,56 +278,56 @@ class PaintCanvas {
     return [x, y];
   }
 
-  _applyAt(x, y) {
-    if (this.tool === 'eyedropper') {
-      const px = Math.floor((x / this.width) * this.viewCanvasEl.width);
-      const py = Math.floor((y / this.height) * this.viewCanvasEl.height);
-      const data = this.viewCtx.getImageData(Math.max(0, px), Math.max(0, py), 1, 1).data;
-      if (data[3] > 0 && this.onPixelPicked) this.onPixelPicked([data[0], data[1], data[2], data[3]]);
-      return;
-    }
-    if (this.tool === 'brush' && this.brush.type === 'smudge') {
-      this._smudgeStep(x, y);
-      this.render();
-      return;
-    }
-    this._stampAt(x, y);
-    if (this.tool !== 'mask') this.render();
+  // ---------- Chargement d'images ----------
+
+  loadSingleImage(img) {
+    this.pushUndoSnapshot();
+    const ctx = this.imageCtx;
+    ctx.clearRect(0, 0, this.width, this.height);
+    const scale = Math.min(this.width / img.width, this.height / img.height);
+    const dw = img.width * scale;
+    const dh = img.height * scale;
+    const dx = (this.width - dw) / 2;
+    const dy = (this.height - dh) / 2;
+    ctx.drawImage(img, dx, dy, dw, dh);
+    this.render();
   }
 
-  _strokeTo(x, y) {
-    if (this.tool === 'eyedropper') { this._applyAt(x, y); return; }
-    const [lx, ly] = this._lastPoint || [x, y];
-    const dist = Math.hypot(x - lx, y - ly);
-    const spacing = Math.max(1, this.brush.size * 0.22);
-    const steps = Math.max(1, Math.floor(dist / spacing));
-    for (let i = 1; i <= steps; i++) {
-      const ix = lx + ((x - lx) * i) / steps;
-      const iy = ly + ((y - ly) * i) / steps;
-      if (this.tool === 'brush' && this.brush.type === 'smudge') this._smudgeStep(ix, iy);
-      else this._stampAt(ix, iy);
+  hasContent() {
+    const data = this.imageCtx.getImageData(0, 0, this.width, this.height).data;
+    for (let i = 3; i < data.length; i += 4) {
+      if (data[i] > 0) return true;
     }
-    this._lastPoint = [x, y];
-    if (this.tool !== 'mask') this.render();
+    return false;
+  }
+
+  async loadProject({ width, height, dataUrl }) {
+    this.width = width;
+    this.height = height;
+    this.imageCanvas = document.createElement('canvas');
+    this.imageCanvas.width = width;
+    this.imageCanvas.height = height;
+    this.imageCtx = this.imageCanvas.getContext('2d');
+    if (dataUrl) {
+      const img = await window.ImageUtils.loadImageFromDataUrl(dataUrl);
+      this.imageCtx.drawImage(img, 0, 0, width, height);
+    }
+    this.maskCanvasNative = document.createElement('canvas');
+    this.maskCanvasNative.width = width;
+    this.maskCanvasNative.height = height;
+    this.maskCtxNative = this.maskCanvasNative.getContext('2d');
+    this._maskHasContent = false;
+
+    this.undoStack = [];
+    this.redoStack = [];
+    this.fitToWindow();
+    this.renderMaskOverlay();
   }
 
   // ---------- Export ----------
 
-  _flattenToCanvas() {
-    const c = document.createElement('canvas');
-    c.width = this.width;
-    c.height = this.height;
-    const ctx = c.getContext('2d');
-    for (const layer of this.layers) {
-      if (!layer.visible) continue;
-      ctx.globalAlpha = layer.opacity;
-      ctx.drawImage(layer.canvas, 0, 0);
-    }
-    return c;
-  }
-
   exportFlattenedPNG() {
-    return this._flattenToCanvas().toDataURL('image/png');
+    return this.imageCanvas.toDataURL('image/png');
   }
 
   exportForApi(maxDim = 1024) {
@@ -568,14 +338,13 @@ class PaintCanvas {
       apiWidth = Math.round(apiWidth * scale);
       apiHeight = Math.round(apiHeight * scale);
     }
-    const flat = this._flattenToCanvas();
     const c = document.createElement('canvas');
     c.width = apiWidth;
     c.height = apiHeight;
     const ctx = c.getContext('2d');
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(flat, 0, 0, apiWidth, apiHeight);
+    ctx.drawImage(this.imageCanvas, 0, 0, apiWidth, apiHeight);
     return { dataUrl: c.toDataURL('image/png'), apiWidth, apiHeight };
   }
 
@@ -591,9 +360,7 @@ class PaintCanvas {
     return c.toDataURL('image/png');
   }
 
-  mergeApiResultIntoActiveLayer(img) {
-    const layer = this.getActiveLayer();
-    if (!layer) return;
+  mergeMaskedResult(img) {
     this.pushUndoSnapshot();
     const temp = document.createElement('canvas');
     temp.width = this.width;
@@ -605,7 +372,7 @@ class PaintCanvas {
     tctx.globalCompositeOperation = 'destination-in';
     tctx.drawImage(this.maskCanvasNative, 0, 0);
 
-    layer.ctx.drawImage(temp, 0, 0);
+    this.imageCtx.drawImage(temp, 0, 0);
     this.clearMask();
     this.render();
   }
