@@ -228,6 +228,7 @@ input[type="range"] {
 }
 .result-thumb img { width: 100%; display: block; }
 .result-thumb:hover { border-color: var(--accent); }
+.result-thumb.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 
 .toast {
   position: fixed;

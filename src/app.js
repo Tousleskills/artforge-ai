@@ -31,11 +31,6 @@
     document.getElementById('zoom-label').textContent = `${Math.round(canvas.zoom * 100)}%`;
   }
 
-  async function confirmReplaceIfNeeded() {
-    if (!canvas.hasContent()) return true;
-    return confirm('Remplacer le contenu actuel du canevas ?');
-  }
-
   // ---------- Style et palette ----------
 
   const paletteSelect = document.getElementById('palette-select');
@@ -173,8 +168,21 @@
       if (!result.ok) { setStatus(statusEl, result.error, 'error'); return; }
       if (result.images.length === 0) { setStatus(statusEl, 'Aucune image renvoyee.', 'error'); return; }
 
-      setStatus(statusEl, `${result.images.length} image(s) generee(s). Cliquez pour charger dans le canevas.`, 'success');
+      setStatus(statusEl, `${result.images.length} image(s) generee(s). Cliquez sur une variante pour l'afficher.`, 'success');
 
+      async function selectResult(dataUrl, thumbEl) {
+        try {
+          const loaded = await ImageUtils.loadImageFromDataUrl(dataUrl);
+          canvas.loadSingleImage(loaded);
+          updateSizeLabel();
+          resultsEl.querySelectorAll('.result-thumb').forEach((t) => t.classList.remove('selected'));
+          thumbEl.classList.add('selected');
+        } catch (err) {
+          toast(`Echec du chargement : ${err.message || err}`, true);
+        }
+      }
+
+      let firstThumb = null;
       for (const rawDataUrl of result.images) {
         const dataUrl = await applyStylePostProcessing(rawDataUrl);
         const thumb = document.createElement('div');
@@ -182,19 +190,12 @@
         const img = document.createElement('img');
         img.src = dataUrl;
         thumb.appendChild(img);
-        thumb.addEventListener('click', async () => {
-          if (!(await confirmReplaceIfNeeded())) return;
-          try {
-            const loaded = await ImageUtils.loadImageFromDataUrl(dataUrl);
-            canvas.loadSingleImage(loaded);
-            updateSizeLabel();
-            toast('Image chargee dans le canevas.');
-          } catch (err) {
-            toast(`Echec du chargement : ${err.message || err}`, true);
-          }
-        });
+        thumb.addEventListener('click', () => selectResult(dataUrl, thumb));
         resultsEl.appendChild(thumb);
+        if (!firstThumb) firstThumb = { dataUrl, thumb };
       }
+
+      if (firstThumb) await selectResult(firstThumb.dataUrl, firstThumb.thumb);
     } catch (err) {
       setStatus(statusEl, err.message || String(err), 'error');
     } finally {
