@@ -265,7 +265,7 @@
 
   // ---------- Recentrage ----------
 
-  window.addEventListener('resize', () => canvas.recenter());
+  window.addEventListener('resize', () => { canvas.fitToWindow(); updateZoomLabel(); });
 
   // ---------- Initialisation ----------
 
