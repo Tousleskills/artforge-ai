@@ -78,9 +78,6 @@
       document.querySelectorAll('.tool-btn').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       canvas.tool = btn.dataset.tool;
-      if (canvas.tool === 'mask') {
-        document.querySelector('.tab-btn[data-tab="edit"]').click();
-      }
     });
   });
 
@@ -377,7 +374,7 @@
     const prompt = document.getElementById('edit-prompt').value.trim();
     const editMode = document.getElementById('edit-mode').value;
 
-    if (!canvas.hasMask()) { setStatus(statusEl, "Peignez d'abord une zone avec l'outil Masque IA.", 'error'); return; }
+    if (!canvas.hasMask()) { setStatus(statusEl, "Peignez d'abord une zone avec le bouton Peindre le masque.", 'error'); return; }
     if (editMode === 'inpainting-insert' && !prompt) { setStatus(statusEl, 'Veuillez decrire ce qui doit apparaitre.', 'error'); return; }
 
     resultsEl.innerHTML = '';

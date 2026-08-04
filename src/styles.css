@@ -31,6 +31,10 @@ html, body {
 }
 
 button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   background: var(--bg-3);
   color: var(--text);
   border: 1px solid var(--border);
@@ -47,6 +51,18 @@ button.active, button.primary {
 }
 button.primary:hover, button.active:hover { background: var(--accent-hover); }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  display: inline-flex;
+}
+.icon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
 
 input[type="text"], input[type="number"], textarea, select {
   background: var(--bg-2);
@@ -165,7 +181,9 @@ input[type="range"] {
   grid-template-columns: 1fr 1fr;
   gap: 6px;
 }
+.tool-grid-3 { grid-template-columns: repeat(3, 1fr); }
 .tool-btn { width: 100%; }
+.mask-tool-btn { width: 100%; margin-bottom: 4px; }
 
 #color-picker {
   width: 100%;

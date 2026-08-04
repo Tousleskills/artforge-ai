@@ -57,8 +57,8 @@ Cliquez sur **Tester la connexion** pour verifier que l'authentification fonctio
   travail avec le panneau **Calques**.
 - Onglet **Generer** : decrivez l'image souhaitee, choisissez le format et le nombre de
   variantes, puis **Generer**. Cliquez sur une vignette pour l'ajouter comme nouveau calque.
-- Onglet **Editer (IA)** : selectionnez l'outil **Masque IA**, peignez la zone a modifier sur le
-  canevas, decrivez le changement, puis **Appliquer l'edition**. Cliquez sur une des variantes
+- Onglet **Editer** : cliquez sur **Peindre le masque**, peignez la zone a modifier sur le
+  canevas, decrivez le changement, puis **Appliquer**. Cliquez sur une des variantes
   proposees pour la fusionner dans le calque actif, uniquement dans la zone masquee.
 - **Exporter PNG** enregistre le rendu final (tous calques visibles fusionnes).
 - **Enregistrer / Ouvrir** sauvegarde un projet complet (tous les calques) au format JSON.
