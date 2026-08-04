@@ -87,6 +87,20 @@
     return ImageUtils.pixelateForStyle(dataUrl, 64);
   }
 
+  // ---------- Format / aspect ratio ----------
+
+  const ASPECT_PRESETS = {
+    isometric: {
+      apiRatio: '1:1',
+      promptSuffix: ' Vue isometrique (angle de camera a 2:1) pour asset de jeu video Unity, fond simple ou transparent, eclairage neutre.',
+    },
+  };
+
+  function getAspectConfig() {
+    const value = document.getElementById('gen-aspect').value;
+    return ASPECT_PRESETS[value] || { apiRatio: value, promptSuffix: '' };
+  }
+
   // ---------- Masque IA ----------
 
   let maskActive = false;
@@ -144,7 +158,7 @@
     const statusEl = document.getElementById('gen-status');
     const resultsEl = document.getElementById('gen-results');
     const prompt = document.getElementById('gen-prompt').value.trim();
-    const aspectRatio = document.getElementById('gen-aspect').value;
+    const aspectConfig = getAspectConfig();
     const sampleCount = parseInt(document.getElementById('gen-count').value, 10) || 1;
 
     if (!prompt) { setStatus(statusEl, 'Veuillez saisir un prompt.', 'error'); return; }
@@ -154,8 +168,8 @@
     document.getElementById('btn-generate').disabled = true;
 
     try {
-      const fullPrompt = prompt + buildStyleAndPaletteSuffix();
-      const result = await window.api.vertex.generate({ prompt: fullPrompt, sampleCount, aspectRatio });
+      const fullPrompt = prompt + aspectConfig.promptSuffix + buildStyleAndPaletteSuffix();
+      const result = await window.api.vertex.generate({ prompt: fullPrompt, sampleCount, aspectRatio: aspectConfig.apiRatio });
       if (!result.ok) { setStatus(statusEl, result.error, 'error'); return; }
       if (result.images.length === 0) { setStatus(statusEl, 'Aucune image renvoyee.', 'error'); return; }
 

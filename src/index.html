@@ -29,6 +29,9 @@
 
     <aside id="tools-panel">
       <section id="tab-generate" class="tab-panel active">
+        <label>Prompt</label>
+        <textarea id="gen-prompt" rows="4" placeholder="ex: portrait fantasy peint a la main, eclairage dramatique"></textarea>
+
         <div class="panel-section">
           <h3>Style</h3>
           <div class="style-options">
@@ -53,11 +56,9 @@
           <div id="palette-preview" class="palette-preview"></div>
         </div>
 
-        <label>Prompt</label>
-        <textarea id="gen-prompt" rows="4" placeholder="ex: portrait fantasy peint a la main, eclairage dramatique"></textarea>
-
         <label>Format</label>
         <select id="gen-aspect">
+          <option value="isometric" selected>Isometrique (Unity)</option>
           <option value="1:1">Carre (1:1)</option>
           <option value="3:4">Portrait (3:4)</option>
           <option value="4:3">Paysage (4:3)</option>
