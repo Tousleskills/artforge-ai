@@ -173,25 +173,17 @@
 <!-- Modale: Parametres -->
 <div id="modal-settings" class="modal hidden">
   <div class="modal-box">
-    <h2>Parametres Google Cloud / Vertex AI</h2>
+    <h2>Parametres Google AI</h2>
 
-    <label>ID du projet Google Cloud</label>
-    <input type="text" id="set-project-id" placeholder="mon-projet-gcp" />
-
-    <label>Region (location)</label>
-    <input type="text" id="set-location" placeholder="us-central1" />
-
-    <label>Fichier de cle de compte de service (JSON)</label>
-    <div class="row-buttons">
-      <input type="text" id="set-key-file" readonly placeholder="Aucun fichier selectionne" />
-      <button id="btn-pick-key">Parcourir...</button>
-    </div>
+    <label>Cle API</label>
+    <input type="password" id="set-api-key" placeholder="AIzaSy..." autocomplete="off" />
+    <p class="hint">Obtenez une cle sur aistudio.google.com/apikey.</p>
 
     <label>Modele de generation</label>
-    <input type="text" id="set-model-generate" placeholder="imagen-4.0-generate-001" />
+    <input type="text" id="set-model-generate" placeholder="gemini-3-pro-image-preview" />
 
     <label>Modele d'edition</label>
-    <input type="text" id="set-model-edit" placeholder="imagegeneration@006" />
+    <input type="text" id="set-model-edit" placeholder="gemini-3-pro-image-preview" />
 
     <div class="row-buttons">
       <button id="btn-test-auth">Tester la connexion</button>

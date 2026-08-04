@@ -1,7 +1,7 @@
 {
   "name": "artforge-ai",
   "version": "1.0.0",
-  "description": "Logiciel de peinture numerique pour Windows (calques, pinceaux) avec generation et edition d'images via Google Vertex AI (Imagen)",
+  "description": "Logiciel de peinture numerique pour Windows (calques, pinceaux) avec generation et edition d'images via les modeles Gemini Image de Google",
   "main": "electron/main.js",
   "scripts": {
     "start": "electron .",
@@ -10,9 +10,6 @@
   "author": "",
   "license": "UNLICENSED",
   "private": true,
-  "dependencies": {
-    "google-auth-library": "^9.14.1"
-  },
   "devDependencies": {
     "electron": "^32.2.0",
     "electron-builder": "^25.1.8"

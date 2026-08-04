@@ -47,16 +47,6 @@ ipcMain.handle('settings:save', (_evt, settings) => {
   return { ok: true };
 });
 
-ipcMain.handle('settings:pickKeyFile', async () => {
-  const result = await dialog.showOpenDialog(mainWindow, {
-    title: 'Selectionner le fichier de cle de compte de service (JSON)',
-    filters: [{ name: 'Cle JSON', extensions: ['json'] }],
-    properties: ['openFile'],
-  });
-  if (result.canceled || result.filePaths.length === 0) return null;
-  return result.filePaths[0];
-});
-
 // ---------- Vertex AI ----------
 
 ipcMain.handle('vertex:testAuth', async () => {

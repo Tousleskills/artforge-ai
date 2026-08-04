@@ -1,7 +1,8 @@
 # ArtForge AI
 
 Application de bureau Windows (Electron) pour peindre numeriquement a la main, et
-generer / editer des images avec l'API **Vertex AI (Imagen)** de Google Cloud.
+generer / editer des images avec les modeles d'image de Google (Gemini 3 Pro Image,
+alias "Nano Banana Pro") via l'API Gemini.
 
 ## Fonctionnalites
 
@@ -10,8 +11,8 @@ generer / editer des images avec l'API **Vertex AI (Imagen)** de Google Cloud.
 - Calques multiples : ajout, suppression, reordonnancement, opacite par calque, fusion,
   visibilite.
 - Canevas en resolution libre (presets 768/1024/1536 ou taille personnalisee).
-- Generation d'image par prompt texte via Imagen : chaque resultat choisi est ajoute comme
-  nouveau calque, ajuste au canevas.
+- Generation d'image par prompt texte : chaque resultat choisi est ajoute comme nouveau
+  calque, ajuste au canevas.
 - Edition IA par masque peint a bords doux (inpainting) : peindre une zone avec les reglages
   de pinceau habituels et decrire le changement souhaite (ajouter/remplacer ou supprimer un
   element) ; le resultat est fusionne avec un fondu doux dans le calque actif, uniquement dans
@@ -20,22 +21,16 @@ generer / editer des images avec l'API **Vertex AI (Imagen)** de Google Cloud.
 ## Prerequis
 
 - [Node.js](https://nodejs.org/) 18 ou plus recent.
-- Un projet Google Cloud avec facturation active et l'API **Vertex AI** activee.
-- Un compte de service avec le role **Vertex AI User** (`roles/aiplatform.user`), et sa cle
-  telechargee au format JSON.
+- Une cle API Google AI.
 
-### Configuration Google Cloud (une seule fois)
+### Obtenir une cle API
 
-1. Dans [Google Cloud Console](https://console.cloud.google.com/), creez ou selectionnez un projet.
-2. Activez l'API : `APIs & Services > Enable APIs > Vertex AI API`.
-3. Creez un compte de service : `IAM & Admin > Service Accounts > Create Service Account`,
-   attribuez-lui le role `Vertex AI User`.
-4. Generez une cle JSON pour ce compte de service (`Keys > Add Key > JSON`) et enregistrez le
-   fichier en lieu sur sur votre machine.
-5. Notez l'ID du projet (visible en haut de la console) et la region a utiliser (ex: `us-central1`).
+1. Allez sur [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
+2. Copiez une cle existante ou cliquez sur **Create API key**.
+3. Dans l'app, ouvrez **Parametres** et collez la cle dans le champ **Cle API**.
 
-> ⚠️ Chaque generation ou edition d'image via Imagen est un appel a une API payante. Consultez
-> la tarification de Vertex AI Imagen avant une utilisation intensive.
+> ⚠️ Chaque generation ou edition d'image est un appel a une API payante. Consultez la
+> tarification des modeles Gemini Image avant une utilisation intensive.
 
 ## Installation
 
@@ -49,13 +44,8 @@ npm install
 npm start
 ```
 
-Au premier lancement, ouvrez **Parametres** (en haut a droite) et renseignez :
-
-- l'ID du projet Google Cloud,
-- la region (par defaut `us-central1`),
-- le fichier de cle JSON du compte de service,
-- eventuellement les identifiants de modeles Imagen a utiliser (des valeurs par defaut sont
-  proposees).
+Au premier lancement, ouvrez **Parametres** (en haut a droite) et collez votre cle API (des
+noms de modeles par defaut sont deja proposes : `gemini-3-pro-image-preview`).
 
 Cliquez sur **Tester la connexion** pour verifier que l'authentification fonctionne, puis
 **Enregistrer**.
@@ -83,6 +73,6 @@ Genere un installeur NSIS dans `dist/` via `electron-builder`.
 
 ## Confidentialite
 
-Le fichier de cle de compte de service n'est jamais copie par l'application : seul son chemin
-est enregistre localement (dossier de configuration de l'application). Ne partagez jamais ce
-fichier JSON, il donne acces a votre projet Google Cloud.
+La cle API est enregistree en clair dans le fichier de configuration local de l'application
+(dossier de configuration utilisateur). Ne la partagez jamais, elle donne acces a votre
+compte Google AI.

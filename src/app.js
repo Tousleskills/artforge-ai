@@ -228,32 +228,23 @@
 
   async function openSettings() {
     const s = await window.api.settings.load();
-    document.getElementById('set-project-id').value = s.projectId || '';
-    document.getElementById('set-location').value = s.location || 'us-central1';
-    document.getElementById('set-key-file').value = s.keyFilePath || '';
-    document.getElementById('set-model-generate').value = s.generateModel || 'imagen-4.0-generate-001';
-    document.getElementById('set-model-edit').value = s.editModel || 'imagegeneration@006';
+    document.getElementById('set-api-key').value = s.apiKey || '';
+    document.getElementById('set-model-generate').value = s.generateModel || 'gemini-3-pro-image-preview';
+    document.getElementById('set-model-edit').value = s.editModel || 'gemini-3-pro-image-preview';
     setStatus(document.getElementById('settings-test-status'), '');
     modalSettings.classList.remove('hidden');
   }
 
   function readSettingsForm() {
     return {
-      projectId: document.getElementById('set-project-id').value.trim(),
-      location: document.getElementById('set-location').value.trim() || 'us-central1',
-      keyFilePath: document.getElementById('set-key-file').value.trim(),
-      generateModel: document.getElementById('set-model-generate').value.trim() || 'imagen-4.0-generate-001',
-      editModel: document.getElementById('set-model-edit').value.trim() || 'imagegeneration@006',
+      apiKey: document.getElementById('set-api-key').value.trim(),
+      generateModel: document.getElementById('set-model-generate').value.trim() || 'gemini-3-pro-image-preview',
+      editModel: document.getElementById('set-model-edit').value.trim() || 'gemini-3-pro-image-preview',
     };
   }
 
   document.getElementById('btn-settings').addEventListener('click', openSettings);
   document.getElementById('settings-cancel').addEventListener('click', () => modalSettings.classList.add('hidden'));
-
-  document.getElementById('btn-pick-key').addEventListener('click', async () => {
-    const filePath = await window.api.settings.pickKeyFile();
-    if (filePath) document.getElementById('set-key-file').value = filePath;
-  });
 
   document.getElementById('btn-test-auth').addEventListener('click', async () => {
     const statusEl = document.getElementById('settings-test-status');

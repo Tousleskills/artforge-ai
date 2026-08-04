@@ -3,11 +3,9 @@ const path = require('path');
 const fs = require('fs');
 
 const DEFAULTS = {
-  projectId: '',
-  location: 'us-central1',
-  keyFilePath: '',
-  generateModel: 'imagen-4.0-generate-001',
-  editModel: 'imagegeneration@006',
+  apiKey: '',
+  generateModel: 'gemini-3-pro-image-preview',
+  editModel: 'gemini-3-pro-image-preview',
 };
 
 function getSettingsPath() {

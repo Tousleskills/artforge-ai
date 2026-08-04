@@ -4,7 +4,6 @@ contextBridge.exposeInMainWorld('api', {
   settings: {
     load: () => ipcRenderer.invoke('settings:load'),
     save: (settings) => ipcRenderer.invoke('settings:save', settings),
-    pickKeyFile: () => ipcRenderer.invoke('settings:pickKeyFile'),
   },
   vertex: {
     testAuth: () => ipcRenderer.invoke('vertex:testAuth'),
