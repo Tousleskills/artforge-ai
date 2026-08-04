@@ -1,6 +1,5 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
-const fs = require('fs');
 const {
   loadSettings,
   saveSettings,
@@ -72,54 +71,4 @@ ipcMain.handle('vertex:edit', async (_evt, params) => {
   } catch (err) {
     return { ok: false, error: err.message || String(err) };
   }
-});
-
-// ---------- Fichiers ----------
-
-ipcMain.handle('file:exportPng', async (_evt, { dataUrl, suggestedName }) => {
-  const result = await dialog.showSaveDialog(mainWindow, {
-    title: 'Exporter en PNG',
-    defaultPath: suggestedName || 'pixel-art.png',
-    filters: [{ name: 'PNG', extensions: ['png'] }],
-  });
-  if (result.canceled || !result.filePath) return { ok: false };
-  const base64 = dataUrl.replace(/^data:image\/png;base64,/, '');
-  fs.writeFileSync(result.filePath, Buffer.from(base64, 'base64'));
-  return { ok: true, path: result.filePath };
-});
-
-ipcMain.handle('file:importImage', async () => {
-  const result = await dialog.showOpenDialog(mainWindow, {
-    title: 'Importer une image',
-    filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'bmp'] }],
-    properties: ['openFile'],
-  });
-  if (result.canceled || result.filePaths.length === 0) return { ok: false };
-  const filePath = result.filePaths[0];
-  const buf = fs.readFileSync(filePath);
-  const ext = path.extname(filePath).slice(1).toLowerCase();
-  const mime = ext === 'jpg' ? 'jpeg' : ext;
-  return { ok: true, dataUrl: `data:image/${mime};base64,${buf.toString('base64')}` };
-});
-
-ipcMain.handle('project:save', async (_evt, { json, suggestedName }) => {
-  const result = await dialog.showSaveDialog(mainWindow, {
-    title: 'Enregistrer le projet',
-    defaultPath: suggestedName || 'projet.pxai.json',
-    filters: [{ name: 'Projet PixelForge', extensions: ['json'] }],
-  });
-  if (result.canceled || !result.filePath) return { ok: false };
-  fs.writeFileSync(result.filePath, json, 'utf-8');
-  return { ok: true, path: result.filePath };
-});
-
-ipcMain.handle('project:open', async () => {
-  const result = await dialog.showOpenDialog(mainWindow, {
-    title: 'Ouvrir un projet',
-    filters: [{ name: 'Projet PixelForge', extensions: ['json'] }],
-    properties: ['openFile'],
-  });
-  if (result.canceled || result.filePaths.length === 0) return { ok: false };
-  const json = fs.readFileSync(result.filePaths[0], 'utf-8');
-  return { ok: true, json };
 });

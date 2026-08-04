@@ -51,17 +51,16 @@ Cliquez sur **Tester la connexion** pour verifier que l'authentification fonctio
 
 ## Utilisation
 
-- **Nouveau** cree un canevas (choix d'un format ou taille personnalisee).
+- Les onglets **Generer** / **Editer** (en haut) basculent le mode de travail ; le panneau de
+  gauche change en consequence.
 - Dans la colonne de gauche, choisissez un **Style** (Pixel Art / Peinture a la main) et
   optionnellement une **Palette** de couleurs a respecter.
 - Onglet **Generer** : decrivez l'image souhaitee, choisissez le format et le nombre de
   variantes, puis **Generer**. Cliquez sur une vignette pour la charger dans le canevas
   (remplace le contenu existant).
-- Onglet **Editer** : cliquez sur **Peindre le masque**, peignez la zone a modifier sur le
-  canevas, decrivez le changement, puis **Appliquer**. Cliquez sur une des variantes
-  proposees pour l'appliquer, uniquement dans la zone masquee.
-- **Exporter PNG** enregistre l'image du canevas.
-- **Enregistrer / Ouvrir** sauvegarde un projet (image + dimensions) au format JSON.
+- Onglet **Editer** : dans le panneau de gauche, cliquez sur **Peindre le masque**, peignez la
+  zone a modifier sur le canevas, decrivez le changement a droite, puis **Appliquer**. Cliquez
+  sur une des variantes proposees pour l'appliquer, uniquement dans la zone masquee.
 
 ## Construire un installeur Windows (optionnel)
 

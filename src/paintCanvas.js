@@ -301,34 +301,7 @@ class PaintCanvas {
     return false;
   }
 
-  async loadProject({ width, height, dataUrl }) {
-    this.width = width;
-    this.height = height;
-    this.imageCanvas = document.createElement('canvas');
-    this.imageCanvas.width = width;
-    this.imageCanvas.height = height;
-    this.imageCtx = this.imageCanvas.getContext('2d');
-    if (dataUrl) {
-      const img = await window.ImageUtils.loadImageFromDataUrl(dataUrl);
-      this.imageCtx.drawImage(img, 0, 0, width, height);
-    }
-    this.maskCanvasNative = document.createElement('canvas');
-    this.maskCanvasNative.width = width;
-    this.maskCanvasNative.height = height;
-    this.maskCtxNative = this.maskCanvasNative.getContext('2d');
-    this._maskHasContent = false;
-
-    this.undoStack = [];
-    this.redoStack = [];
-    this.fitToWindow();
-    this.renderMaskOverlay();
-  }
-
   // ---------- Export ----------
-
-  exportFlattenedPNG() {
-    return this.imageCanvas.toDataURL('image/png');
-  }
 
   exportForApi(maxDim = 1024) {
     let apiWidth = this.width;

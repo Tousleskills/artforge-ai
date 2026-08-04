@@ -128,33 +128,6 @@
     if (e.key === 'y') { canvas.redo(); updateSizeLabel(); e.preventDefault(); }
   });
 
-  // ---------- Nouveau canevas ----------
-
-  const modalNew = document.getElementById('modal-new');
-  const newPreset = document.getElementById('new-preset');
-  const newCustomFields = document.getElementById('new-custom-fields');
-
-  newPreset.addEventListener('change', () => {
-    newCustomFields.classList.toggle('hidden', newPreset.value !== 'custom');
-  });
-
-  document.getElementById('btn-new').addEventListener('click', () => modalNew.classList.remove('hidden'));
-  document.getElementById('new-cancel').addEventListener('click', () => modalNew.classList.add('hidden'));
-  document.getElementById('new-confirm').addEventListener('click', () => {
-    let w, h;
-    if (newPreset.value === 'custom') {
-      w = Math.max(64, Math.min(4096, parseInt(document.getElementById('new-width').value, 10) || 1024));
-      h = Math.max(64, Math.min(4096, parseInt(document.getElementById('new-height').value, 10) || 1024));
-    } else {
-      [w, h] = newPreset.value.split('x').map(Number);
-    }
-    const background = document.getElementById('new-white-bg').checked ? 'white' : 'transparent';
-    canvas.newCanvas(w, h, background);
-    updateSizeLabel();
-    updateZoomLabel();
-    modalNew.classList.add('hidden');
-  });
-
   // ---------- Parametres ----------
 
   const modalSettings = document.getElementById('modal-settings');
@@ -194,52 +167,9 @@
     modalSettings.classList.add('hidden');
   });
 
-  // ---------- Fichiers / projet ----------
-
-  document.getElementById('btn-export-png').addEventListener('click', async () => {
-    const dataUrl = canvas.exportFlattenedPNG();
-    const result = await window.api.file.exportPng({ dataUrl, suggestedName: 'artwork.png' });
-    if (result.ok) toast(`Exporte : ${result.path}`);
-  });
-
-  document.getElementById('btn-import-image').addEventListener('click', async () => {
-    if (!(await confirmReplaceIfNeeded())) return;
-    const result = await window.api.file.importImage();
-    if (!result.ok) return;
-    try {
-      const img = await ImageUtils.loadImageFromDataUrl(result.dataUrl);
-      canvas.loadSingleImage(img);
-      toast('Image importee.');
-    } catch (err) {
-      toast(`Echec de l'import : ${err.message || err}`, true);
-    }
-  });
-
-  document.getElementById('btn-save-project').addEventListener('click', async () => {
-    const payload = {
-      width: canvas.width,
-      height: canvas.height,
-      dataUrl: canvas.exportFlattenedPNG(),
-    };
-    const result = await window.api.project.save({ json: JSON.stringify(payload), suggestedName: 'projet.artforge.json' });
-    if (result.ok) toast(`Projet enregistre : ${result.path}`);
-  });
-
-  document.getElementById('btn-open-project').addEventListener('click', async () => {
-    const result = await window.api.project.open();
-    if (!result.ok) return;
-    try {
-      const payload = JSON.parse(result.json);
-      await canvas.loadProject(payload);
-      updateSizeLabel();
-      updateZoomLabel();
-      toast('Projet charge.');
-    } catch (err) {
-      toast(`Fichier de projet invalide : ${err.message || err}`, true);
-    }
-  });
-
   // ---------- Onglets IA ----------
+
+  const maskSection = document.getElementById('mask-section');
 
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -247,6 +177,7 @@
       document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
       btn.classList.add('active');
       document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
+      maskSection.classList.toggle('hidden', btn.dataset.tab !== 'edit');
       if (btn.dataset.tab !== 'edit') deactivateMaskTool();
     });
   });

@@ -204,8 +204,6 @@ input[type="range"] {
 #mask-canvas { pointer-events: none; }
 #cursor-canvas { pointer-events: none; }
 
-.tabs { display: flex; gap: 4px; margin-bottom: 12px; }
-.tab-btn { flex: 1; }
 .tab-panel { display: none; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; }
 .tab-panel.active { display: flex; }
 
