@@ -60,7 +60,11 @@ async function callGenerateContent(settings, model, body) {
   return images;
 }
 
-const GAME_ARTIST_INSTRUCTION = "Tu es un game artist professionnel specialise en direction artistique de jeux video. On va te donner une description d'image a generer. Reecris-la en un prompt de generation d'image detaille et precis (sujet, composition, eclairage, ambiance, materiaux), en conservant l'intention originale. Reponds uniquement avec le prompt reecrit, en une seule fois, sans introduction, explication ni guillemets.";
+// Brief de direction artistique du projet en cours (extrait du GDD). A adapter/remplacer
+// si l'outil sert a un autre projet.
+const PROJECT_CONTEXT = "Contexte du projet : \"Kervie\", un jeu video cozy de village builder narratif se deroulant dans un village breton en cours de renaissance (le joueur apprend chaque metier puis le transmet a un habitant). Direction artistique imposee : illustration 2D dessinee a la main, aquarelle/gouache numerique, traits doux et picturaux - jamais de pixel art, jamais de rendu 3D ou photorealiste. References de style : Spiritfarer, Wylde Flowers, Garden Story, album illustre jeunesse. Lumiere signature : fin de journee bretonne, doree et chaleureuse (granit rose, mer d'etain, fenetres eclairees). Palette caracteristique : granit gris-bleu, hortensias bleus et roses, volets colores, verts d'embruns, lichens dores. Vue en trois-quarts plongeante. Composition en plans (brume au fond, village au milieu, herbes folles au premier plan). Monde vivant et anime (fumees, linge qui seche, mouettes, reflets). Ambiance chaleureuse et cocooning, jamais sombre ni dramatique.";
+
+const GAME_ARTIST_INSTRUCTION = `Tu es un game artist professionnel specialise en direction artistique de jeux video.\n\n${PROJECT_CONTEXT}\n\nOn va te donner une description d'image a generer pour ce jeu. Reecris-la en un prompt de generation d'image detaille et precis (sujet, composition, eclairage, ambiance, materiaux), en respectant strictement le contexte et le style du projet decrits ci-dessus, et en conservant l'intention originale de la description. Reponds uniquement avec le prompt reecrit, en une seule fois, sans introduction, explication ni guillemets.`;
 
 async function rewritePromptAsGameArtist(settings, userPrompt) {
   const data = await postGenerateContent(settings, settings.generateModel, {
