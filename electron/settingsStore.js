@@ -8,8 +8,14 @@ const DEFAULTS = {
   editModel: 'gemini-3-pro-image-preview',
 };
 
+// Le fichier vit a cote du logiciel (dossier du projet en dev, dossier de
+// l'executable une fois installe) plutot que dans le profil utilisateur,
+// pour rester portable quel que soit l'endroit ou l'app est installee.
 function getSettingsPath() {
-  return path.join(app.getPath('userData'), 'settings.json');
+  const baseDir = app.isPackaged
+    ? path.dirname(app.getPath('exe'))
+    : path.join(__dirname, '..');
+  return path.join(baseDir, 'settings.json');
 }
 
 function loadSettings() {

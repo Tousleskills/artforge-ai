@@ -34,14 +34,11 @@ avec un choix de style (pixel art / peinture a la main) et de palette de couleur
 ### Configurer la cle API
 
 L'application n'a pas d'ecran de parametres : la configuration se fait en editant directement
-le fichier `settings.json` du dossier de donnees utilisateur :
+le fichier `settings.json` **a la racine du projet** (a cote de `package.json`). Ce fichier
+voyage avec le logiciel : il fonctionne quel que soit l'endroit ou le dossier est installe/copie,
+et n'est jamais commite (present dans `.gitignore`).
 
-```
-%APPDATA%\artforge-ai\settings.json
-```
-
-Creez ce fichier (et le dossier `artforge-ai` si besoin) avec ce contenu, en remplacant la
-cle par la votre :
+Creez ce fichier avec ce contenu, en remplacant la cle par la votre :
 
 ```json
 {
@@ -51,7 +48,8 @@ cle par la votre :
 }
 ```
 
-Redemarrez l'application apres toute modification de ce fichier.
+Redemarrez l'application apres toute modification de ce fichier. Une fois l'application
+installee (via l'installeur NSIS, voir plus bas), ce fichier se place a cote de l'executable.
 
 ## Installation
 
@@ -90,6 +88,6 @@ Genere un installeur NSIS dans `dist/` via `electron-builder`.
 
 ## Confidentialite
 
-La cle API est enregistree en clair dans le fichier de configuration local de l'application
-(dossier de configuration utilisateur). Ne la partagez jamais, elle donne acces a votre
-compte Google AI.
+La cle API est enregistree en clair dans `settings.json`, a cote du logiciel. Ce fichier est
+exclu du depot git (`.gitignore`). Ne le partagez jamais, il donne acces a votre compte
+Google AI.
