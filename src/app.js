@@ -50,7 +50,15 @@
       const sw = document.createElement('div');
       sw.className = 'palette-swatch';
       sw.style.background = color.hex;
-      sw.title = `${color.name} (${color.hex})`;
+      sw.title = `${color.name} (${color.hex}) - cliquer pour copier`;
+      sw.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(color.hex);
+          toast(`${color.name} (${color.hex}) copie.`);
+        } catch (err) {
+          toast('Impossible de copier la couleur.', true);
+        }
+      });
       container.appendChild(sw);
     }
   }
