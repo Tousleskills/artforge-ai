@@ -1,7 +1,7 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const { loadSettings } = require('./settingsStore');
-const { generateImages, editImage } = require('./vertexClient');
+const { generateImages, editImage, rewritePromptAsGameArtist } = require('./vertexClient');
 
 let mainWindow;
 
@@ -35,6 +35,16 @@ app.on('activate', () => {
 });
 
 // ---------- Vertex AI ----------
+
+ipcMain.handle('vertex:rewritePrompt', async (_evt, { prompt }) => {
+  const settings = loadSettings();
+  try {
+    const rewritten = await rewritePromptAsGameArtist(settings, prompt);
+    return { ok: true, prompt: rewritten };
+  } catch (err) {
+    return { ok: false, prompt, error: err.message || String(err) };
+  }
+});
 
 ipcMain.handle('vertex:generate', async (_evt, params) => {
   const settings = loadSettings();

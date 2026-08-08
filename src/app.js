@@ -82,6 +82,14 @@
     return ImageUtils.pixelateForStyle(dataUrl, 64);
   }
 
+  // Reecrit le prompt utilisateur avec un role de game artist avant generation.
+  // En cas d'echec, on continue avec le prompt original plutot que de bloquer.
+  async function rewriteWithGameArtist(prompt) {
+    if (!prompt) return prompt;
+    const result = await window.api.vertex.rewritePrompt(prompt);
+    return result.ok ? result.prompt : prompt;
+  }
+
   // ---------- Format / aspect ratio ----------
 
   const ASPECT_PRESETS = {
@@ -157,11 +165,13 @@
 
     if (!prompt) { setStatus(statusEl, 'Veuillez saisir un prompt.', 'error'); return; }
 
-    setStatus(statusEl, 'Generation en cours...', null);
+    setStatus(statusEl, 'Reecriture du prompt (game artist)...', null);
     document.getElementById('btn-generate').disabled = true;
 
     try {
-      const fullPrompt = prompt + aspectConfig.promptSuffix + buildStyleAndPaletteSuffix();
+      const artistPrompt = await rewriteWithGameArtist(prompt);
+      setStatus(statusEl, 'Generation en cours...', null);
+      const fullPrompt = artistPrompt + aspectConfig.promptSuffix + buildStyleAndPaletteSuffix();
       const result = await window.api.vertex.generate({ prompt: fullPrompt, sampleCount, aspectRatio: aspectConfig.apiRatio });
       if (!result.ok) { setStatus(statusEl, result.error, 'error'); return; }
       if (result.images.length === 0) { setStatus(statusEl, 'Aucune image renvoyee.', 'error'); return; }
@@ -192,13 +202,15 @@
     if (editMode === 'inpainting-insert' && !prompt) { setStatus(statusEl, 'Veuillez decrire ce qui doit apparaitre.', 'error'); return; }
 
     resultsEl.innerHTML = '';
-    setStatus(statusEl, 'Edition en cours...', null);
+    setStatus(statusEl, 'Reecriture du prompt (game artist)...', null);
     document.getElementById('btn-apply-edit').disabled = true;
 
     try {
+      const artistPrompt = await rewriteWithGameArtist(prompt);
+      setStatus(statusEl, 'Edition en cours...', null);
       const { dataUrl: baseImage, apiWidth, apiHeight } = canvas.exportForApi(1024);
       const maskImage = canvas.exportMaskForApi(apiWidth, apiHeight);
-      const fullPrompt = prompt + buildStyleAndPaletteSuffix();
+      const fullPrompt = artistPrompt + buildStyleAndPaletteSuffix();
 
       const result = await window.api.vertex.edit({
         prompt: fullPrompt,

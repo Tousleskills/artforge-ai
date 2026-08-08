@@ -10,8 +10,9 @@ avec un choix de style (pixel art / peinture a la main) et de palette de couleur
   (rendu lisse, coups de pinceau visibles).
 - Choix d'une palette de couleurs nommee, injectee dans le prompt pour guider les
   couleurs generees.
-- Generation d'image par prompt texte : chaque resultat choisi remplace le contenu du
-  canevas.
+- Generation d'image par prompt texte : le prompt est d'abord reecrit par le modele avec un
+  role de game artist (composition, eclairage, materiaux...) avant d'etre envoye a la
+  generation d'image ; le resultat remplace le contenu du canevas.
 - Edition IA par masque peint a bords doux (inpainting) : peindre une zone du canevas et
   decrire le changement souhaite (ajouter/remplacer ou supprimer un element) ; le resultat
   est fusionne avec un fondu doux, uniquement dans la zone peinte.
@@ -26,8 +27,9 @@ avec un choix de style (pixel art / peinture a la main) et de palette de couleur
 1. Allez sur [aistudio.google.com/apikey](https://aistudio.google.com/apikey).
 2. Copiez une cle existante ou cliquez sur **Create API key**.
 
-> ⚠️ Chaque generation ou edition d'image est un appel a une API payante. Consultez la
-> tarification des modeles Gemini Image avant une utilisation intensive.
+> ⚠️ Chaque generation ou edition d'image declenche deux appels payants : une reecriture de
+> prompt (texte) puis la generation d'image. Consultez la tarification des modeles Gemini
+> avant une utilisation intensive.
 
 ### Configurer la cle API
 
@@ -72,8 +74,8 @@ npm start
 - Dans la colonne de gauche, choisissez un **Style** (Pixel Art / Peinture a la main) et
   optionnellement une **Palette** de couleurs a respecter.
 - Onglet **Generer** : decrivez l'image souhaitee, choisissez le format et le nombre de
-  variantes, puis **Generer**. Cliquez sur une vignette pour la charger dans le canevas
-  (remplace le contenu existant).
+  variantes, puis **Generer**. Le prompt est reecrit par un modele avec un role de game
+  artist avant generation ; le resultat s'affiche directement dans le canevas.
 - Onglet **Editer** : dans le panneau de gauche, cliquez sur **Peindre le masque**, peignez la
   zone a modifier sur le canevas, decrivez le changement a droite, puis **Appliquer**. Cliquez
   sur une des variantes proposees pour l'appliquer, uniquement dans la zone masquee.

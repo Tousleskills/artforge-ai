@@ -10,7 +10,7 @@ function stripDataUrl(base64OrDataUrl) {
   return match ? match[1] : base64OrDataUrl;
 }
 
-async function callGenerateContent(settings, model, body) {
+async function postGenerateContent(settings, model, body) {
   assertConfigured(settings);
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
   const res = await fetch(url, {
@@ -41,6 +41,12 @@ async function callGenerateContent(settings, model, body) {
     throw new Error("Reponse inattendue de l'API (pas de champ 'candidates').");
   }
 
+  return data;
+}
+
+async function callGenerateContent(settings, model, body) {
+  const data = await postGenerateContent(settings, model, body);
+
   const images = [];
   for (const candidate of data.candidates) {
     const parts = candidate && candidate.content && candidate.content.parts;
@@ -52,6 +58,21 @@ async function callGenerateContent(settings, model, body) {
     }
   }
   return images;
+}
+
+const GAME_ARTIST_INSTRUCTION = "Tu es un game artist professionnel specialise en direction artistique de jeux video. On va te donner une description d'image a generer. Reecris-la en un prompt de generation d'image detaille et precis (sujet, composition, eclairage, ambiance, materiaux), en conservant l'intention originale. Reponds uniquement avec le prompt reecrit, en une seule fois, sans introduction, explication ni guillemets.";
+
+async function rewritePromptAsGameArtist(settings, userPrompt) {
+  const data = await postGenerateContent(settings, settings.generateModel, {
+    contents: [{ role: 'user', parts: [{ text: `${GAME_ARTIST_INSTRUCTION}\n\nDescription a reecrire : "${userPrompt}"` }] }],
+  });
+
+  const parts = data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+  const textPart = Array.isArray(parts) ? parts.find((p) => typeof p.text === 'string' && p.text.trim()) : null;
+  if (!textPart) {
+    throw new Error("Le modele n'a pas renvoye de texte pour la reecriture du prompt.");
+  }
+  return textPart.text.trim();
 }
 
 async function generateImages(settings, params) {
@@ -107,4 +128,4 @@ async function editImage(settings, params) {
   return callGenerateContent(settings, settings.editModel, body);
 }
 
-module.exports = { generateImages, editImage };
+module.exports = { generateImages, editImage, rewritePromptAsGameArtist };
