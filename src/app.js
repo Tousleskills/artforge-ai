@@ -161,7 +161,6 @@
     const statusEl = document.getElementById('gen-status');
     const prompt = document.getElementById('gen-prompt').value.trim();
     const aspectConfig = getAspectConfig();
-    const sampleCount = parseInt(document.getElementById('gen-count').value, 10) || 1;
 
     if (!prompt) { setStatus(statusEl, 'Veuillez saisir un prompt.', 'error'); return; }
 
@@ -172,7 +171,7 @@
       const artistPrompt = await rewriteWithGameArtist(prompt);
       setStatus(statusEl, 'Generation en cours...', null);
       const fullPrompt = artistPrompt + aspectConfig.promptSuffix + buildStyleAndPaletteSuffix();
-      const result = await window.api.vertex.generate({ prompt: fullPrompt, sampleCount, aspectRatio: aspectConfig.apiRatio });
+      const result = await window.api.vertex.generate({ prompt: fullPrompt, sampleCount: 1, aspectRatio: aspectConfig.apiRatio });
       if (!result.ok) { setStatus(statusEl, result.error, 'error'); return; }
       if (result.images.length === 0) { setStatus(statusEl, 'Aucune image renvoyee.', 'error'); return; }
 
