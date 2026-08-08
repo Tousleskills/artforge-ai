@@ -4,6 +4,7 @@ const PALETTES = {
   automne: {
     label: 'Automne',
     colors: [
+      { name: 'Rouge vif', hex: '#C23B2E' },
       { name: 'Terre cuite', hex: '#B44A38' },
       { name: 'Brique', hex: '#9C4E3D' },
       { name: 'Corail', hex: '#E07A5F' },
@@ -25,6 +26,7 @@ const PALETTES = {
       { name: 'Jaune ble', hex: '#FFD97D' },
       { name: 'Ocre', hex: '#A8892E' },
       { name: 'Moutarde', hex: '#D4B03C' },
+      { name: 'Jaune chandelle', hex: '#F7CE33' },
       { name: 'Olive jaune', hex: '#8A8B3A' },
       { name: 'Vert tendre', hex: '#A3C065' },
       { name: 'Vert mousse', hex: '#5E7A3C' },
@@ -37,6 +39,7 @@ const PALETTES = {
       { name: 'Vert-de-gris', hex: '#4F7A6B' },
       { name: 'Bleu canard', hex: '#3E8C82' },
       { name: 'Bleu petrole', hex: '#2C5560' },
+      { name: 'Bleu ciel', hex: '#5EC2EC' },
       { name: 'Bleu ardoise', hex: '#5C7A8C' },
       { name: 'Bleu brumeux', hex: '#8FB0C4' },
       { name: 'Gris bleu', hex: '#71818C' },
@@ -51,6 +54,7 @@ const PALETTES = {
       { name: 'Framboise', hex: '#C96B85' },
       { name: 'Bordeaux', hex: '#7A2E3E' },
       { name: 'Grenat', hex: '#6B2430' },
+      { name: 'Rouge coquelicot', hex: '#E63946' },
       { name: 'Vieux rose', hex: '#C48A8E' },
     ],
   },
