@@ -151,14 +151,12 @@
 
   document.getElementById('btn-generate').addEventListener('click', async () => {
     const statusEl = document.getElementById('gen-status');
-    const resultsEl = document.getElementById('gen-results');
     const prompt = document.getElementById('gen-prompt').value.trim();
     const aspectConfig = getAspectConfig();
     const sampleCount = parseInt(document.getElementById('gen-count').value, 10) || 1;
 
     if (!prompt) { setStatus(statusEl, 'Veuillez saisir un prompt.', 'error'); return; }
 
-    resultsEl.innerHTML = '';
     setStatus(statusEl, 'Generation en cours...', null);
     document.getElementById('btn-generate').disabled = true;
 
@@ -168,34 +166,11 @@
       if (!result.ok) { setStatus(statusEl, result.error, 'error'); return; }
       if (result.images.length === 0) { setStatus(statusEl, 'Aucune image renvoyee.', 'error'); return; }
 
-      setStatus(statusEl, `${result.images.length} image(s) generee(s). Cliquez sur une variante pour l'afficher.`, 'success');
-
-      async function selectResult(dataUrl, thumbEl) {
-        try {
-          const loaded = await ImageUtils.loadImageFromDataUrl(dataUrl);
-          canvas.loadSingleImage(loaded);
-          updateSizeLabel();
-          resultsEl.querySelectorAll('.result-thumb').forEach((t) => t.classList.remove('selected'));
-          thumbEl.classList.add('selected');
-        } catch (err) {
-          toast(`Echec du chargement : ${err.message || err}`, true);
-        }
-      }
-
-      let firstThumb = null;
-      for (const rawDataUrl of result.images) {
-        const dataUrl = await applyStylePostProcessing(rawDataUrl);
-        const thumb = document.createElement('div');
-        thumb.className = 'result-thumb';
-        const img = document.createElement('img');
-        img.src = dataUrl;
-        thumb.appendChild(img);
-        thumb.addEventListener('click', () => selectResult(dataUrl, thumb));
-        resultsEl.appendChild(thumb);
-        if (!firstThumb) firstThumb = { dataUrl, thumb };
-      }
-
-      if (firstThumb) await selectResult(firstThumb.dataUrl, firstThumb.thumb);
+      const dataUrl = await applyStylePostProcessing(result.images[0]);
+      const loaded = await ImageUtils.loadImageFromDataUrl(dataUrl);
+      canvas.loadSingleImage(loaded);
+      updateSizeLabel();
+      setStatus(statusEl, 'Image generee.', 'success');
     } catch (err) {
       setStatus(statusEl, err.message || String(err), 'error');
     } finally {

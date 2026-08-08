@@ -96,6 +96,14 @@ class PaintCanvas {
       el.width = w;
       el.height = h;
     }
+    // Les canvas empiles sont en position absolute, donc ne dimensionnent pas
+    // leur conteneur : on doit le forcer explicitement pour que le flex
+    // centrage du parent porte sur la vraie taille affichee.
+    const stack = this.viewCanvasEl.closest('#canvas-stack');
+    if (stack) {
+      stack.style.width = `${w}px`;
+      stack.style.height = `${h}px`;
+    }
     this.renderChecker();
     this.recenter();
   }
