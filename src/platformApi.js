@@ -75,18 +75,11 @@
 
     file: {
       async exportPng({ dataUrl, suggestedName }) {
-        const { Filesystem, Share } = getPlugins();
+        const { Downloads } = getPlugins();
         try {
-          const path = suggestedName || 'artwork.png';
-          const written = await Filesystem.writeFile({
-            path,
+          const written = await Downloads.saveToDownloads({
             data: stripDataUrl(dataUrl),
-            directory: 'CACHE',
-          });
-          await Share.share({
-            title: 'ArtForge AI',
-            dialogTitle: "Enregistrer l'image",
-            files: [written.uri],
+            fileName: suggestedName || 'artwork.png',
           });
           return { ok: true, path: written.uri };
         } catch (err) {
