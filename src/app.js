@@ -51,28 +51,67 @@
     paletteSelect.appendChild(opt);
   }
 
+  const PALETTE_COLS = 6;
+  let paletteExpanded = false;
+
+  function makePaletteSwatch(color) {
+    const sw = document.createElement('div');
+    sw.className = 'palette-swatch';
+    sw.style.background = color.hex;
+    sw.title = `${color.name} (${color.hex}) - cliquer pour copier`;
+    sw.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(color.hex);
+        toast(`${color.name} (${color.hex}) copie.`);
+      } catch (err) {
+        toast('Impossible de copier la couleur.', true);
+      }
+    });
+    return sw;
+  }
+
   function renderPalettePreview() {
     const container = document.getElementById('palette-preview');
     container.innerHTML = '';
     const palette = getSelectedPalette();
     if (!palette) return;
-    for (const color of palette.colors) {
-      const sw = document.createElement('div');
-      sw.className = 'palette-swatch';
-      sw.style.background = color.hex;
-      sw.title = `${color.name} (${color.hex}) - cliquer pour copier`;
-      sw.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(color.hex);
-          toast(`${color.name} (${color.hex}) copie.`);
-        } catch (err) {
-          toast('Impossible de copier la couleur.', true);
-        }
+
+    const fitsOnTwoRows = palette.colors.length <= PALETTE_COLS * 2;
+    const showAll = paletteExpanded || fitsOnTwoRows;
+
+    if (showAll) {
+      const grid = document.createElement('div');
+      grid.className = 'palette-grid';
+      palette.colors.forEach((c) => grid.appendChild(makePaletteSwatch(c)));
+      container.appendChild(grid);
+    } else {
+      const row1 = document.createElement('div');
+      row1.className = 'palette-grid';
+      palette.colors.slice(0, PALETTE_COLS).forEach((c) => row1.appendChild(makePaletteSwatch(c)));
+      container.appendChild(row1);
+
+      const row2 = document.createElement('div');
+      row2.className = 'palette-grid palette-grid-fade';
+      palette.colors.slice(PALETTE_COLS, PALETTE_COLS * 2).forEach((c) => row2.appendChild(makePaletteSwatch(c)));
+      container.appendChild(row2);
+    }
+
+    if (!fitsOnTwoRows) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'palette-toggle-btn';
+      btn.textContent = paletteExpanded ? 'Reduire' : '+ Voir toute la palette';
+      btn.addEventListener('click', () => {
+        paletteExpanded = !paletteExpanded;
+        renderPalettePreview();
       });
-      container.appendChild(sw);
+      container.appendChild(btn);
     }
   }
-  paletteSelect.addEventListener('change', renderPalettePreview);
+  paletteSelect.addEventListener('change', () => {
+    paletteExpanded = false;
+    renderPalettePreview();
+  });
 
   function getSelectedStyle() {
     return document.querySelector('input[name="art-style"]:checked').value;
