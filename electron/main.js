@@ -1,5 +1,6 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
+const fs = require('fs');
 const { loadSettings } = require('./settingsStore');
 const { generateImages, editImage, rewritePromptAsGameArtist } = require('./vertexClient');
 
@@ -64,4 +65,18 @@ ipcMain.handle('vertex:edit', async (_evt, params) => {
   } catch (err) {
     return { ok: false, error: err.message || String(err) };
   }
+});
+
+// ---------- Fichiers ----------
+
+ipcMain.handle('file:exportPng', async (_evt, { dataUrl, suggestedName }) => {
+  const result = await dialog.showSaveDialog(mainWindow, {
+    title: 'Telecharger l\'image',
+    defaultPath: suggestedName || 'artwork.png',
+    filters: [{ name: 'PNG', extensions: ['png'] }],
+  });
+  if (result.canceled || !result.filePath) return { ok: false };
+  const base64 = dataUrl.replace(/^data:image\/png;base64,/, '');
+  fs.writeFileSync(result.filePath, Buffer.from(base64, 'base64'));
+  return { ok: true, path: result.filePath };
 });

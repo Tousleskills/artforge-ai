@@ -6,4 +6,7 @@ contextBridge.exposeInMainWorld('api', {
     generate: (params) => ipcRenderer.invoke('vertex:generate', params),
     edit: (params) => ipcRenderer.invoke('vertex:edit', params),
   },
+  file: {
+    exportPng: (payload) => ipcRenderer.invoke('file:exportPng', payload),
+  },
 });

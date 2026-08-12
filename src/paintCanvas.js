@@ -321,6 +321,10 @@ class PaintCanvas {
 
   // ---------- Export ----------
 
+  exportFlattenedPNG() {
+    return this.imageCanvas.toDataURL('image/png');
+  }
+
   exportForApi(maxDim = 1024) {
     let apiWidth = this.width;
     let apiHeight = this.height;

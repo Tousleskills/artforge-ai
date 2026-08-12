@@ -257,6 +257,14 @@
     }
   });
 
+  // ---------- Telechargement ----------
+
+  document.getElementById('btn-export-png').addEventListener('click', async () => {
+    const dataUrl = canvas.exportFlattenedPNG();
+    const result = await window.api.file.exportPng({ dataUrl, suggestedName: 'artwork.png' });
+    if (result.ok) toast(`Image telechargee : ${result.path}`);
+  });
+
   // ---------- Recentrage ----------
 
   window.addEventListener('resize', () => { canvas.fitToWindow(); updateZoomLabel(); });
