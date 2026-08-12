@@ -138,13 +138,14 @@ input[type="range"] {
   accent-color: var(--accent);
 }
 
-.panel-section { margin-bottom: 18px; }
+.panel-section { margin-bottom: 0; }
 .panel-section h3 {
   font-size: 11px;
   text-transform: uppercase;
   color: var(--text-dim);
-  margin: 0 0 8px;
+  margin: 10px 0 8px;
   letter-spacing: 0.05em;
+  font-weight: 700;
 }
 
 .palette-preview {
