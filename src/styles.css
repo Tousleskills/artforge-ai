@@ -202,7 +202,6 @@ input[type="range"] {
   display: flex;
   justify-content: center;
   padding: 10px;
-  border-top: 1px solid var(--border);
 }
 #canvas-stack {
   position: relative;
