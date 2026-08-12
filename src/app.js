@@ -310,6 +310,41 @@
     }
   });
 
+  // ---------- Parametres ----------
+
+  const settingsModal = document.getElementById('settings-modal');
+
+  async function openSettingsModal() {
+    const result = await window.api.settings.get();
+    const settings = (result && result.settings) || {};
+    document.getElementById('set-api-key').value = settings.apiKey || '';
+    document.getElementById('set-generate-model').value = settings.generateModel || '';
+    document.getElementById('set-edit-model').value = settings.editModel || '';
+    settingsModal.classList.remove('hidden');
+  }
+
+  function closeSettingsModal() {
+    settingsModal.classList.add('hidden');
+  }
+
+  document.getElementById('btn-settings').addEventListener('click', openSettingsModal);
+  document.getElementById('btn-settings-cancel').addEventListener('click', closeSettingsModal);
+
+  document.getElementById('btn-settings-save').addEventListener('click', async () => {
+    const settings = {
+      apiKey: document.getElementById('set-api-key').value.trim(),
+      generateModel: document.getElementById('set-generate-model').value.trim(),
+      editModel: document.getElementById('set-edit-model').value.trim(),
+    };
+    const result = await window.api.settings.save(settings);
+    if (result.ok) {
+      closeSettingsModal();
+      toast('Parametres enregistres.');
+    } else {
+      toast(result.error || "Echec de l'enregistrement.", true);
+    }
+  });
+
   // ---------- Telechargement ----------
 
   document.getElementById('btn-export-png').addEventListener('click', async () => {

@@ -268,3 +268,41 @@ input[type="range"] {
 }
 .toast.error { border-color: var(--danger); color: var(--danger); }
 .toast.hidden { display: none; }
+
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+}
+.modal.hidden { display: none; }
+.modal-content {
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.modal-content h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+@media (max-width: 820px) {
+  #main-body { flex-direction: column; }
+  #tools-panel {
+    width: 100%;
+    max-width: none;
+    max-height: 45vh;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  #canvas-area { flex: 1; min-height: 0; }
+}

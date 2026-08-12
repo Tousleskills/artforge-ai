@@ -1,8 +1,8 @@
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { loadSettings, saveLastImage, loadLastImage } = require('./settingsStore');
-const { generateImages, editImage, rewritePromptAsGameArtist } = require('./vertexClient');
+const { loadSettings, saveSettings, saveLastImage, loadLastImage } = require('./settingsStore');
+const { generateImages, editImage, rewritePromptAsGameArtist } = require('../src/shared/geminiClient');
 
 let mainWindow;
 
@@ -95,6 +95,21 @@ ipcMain.handle('image:saveLast', (_evt, { dataUrl }) => {
 ipcMain.handle('image:loadLast', () => {
   try {
     return { ok: true, dataUrl: loadLastImage() };
+  } catch (err) {
+    return { ok: false, error: err.message || String(err) };
+  }
+});
+
+// ---------- Parametres ----------
+
+ipcMain.handle('settings:load', () => {
+  return { ok: true, settings: loadSettings() };
+});
+
+ipcMain.handle('settings:save', (_evt, settings) => {
+  try {
+    saveSettings(settings);
+    return { ok: true };
   } catch (err) {
     return { ok: false, error: err.message || String(err) };
   }

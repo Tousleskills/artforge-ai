@@ -1,0 +1,133 @@
+// Pont window.api pour Android (Capacitor) : ne s'active que si l'app tourne
+// hors Electron (le preload.js Electron a deja defini window.api dans ce cas).
+// Implemente exactement le meme contrat que preload.js pour que app.js et
+// paintCanvas.js n'aient besoin d'aucune modification.
+(function () {
+  if (window.api) return;
+
+  const SETTINGS_KEY = 'artforge-settings';
+  const DEFAULTS = {
+    apiKey: '',
+    generateModel: 'gemini-3-pro-image-preview',
+    editModel: 'gemini-3-pro-image-preview',
+  };
+
+  function getPlugins() {
+    return (window.Capacitor && window.Capacitor.Plugins) || {};
+  }
+
+  function stripDataUrl(dataUrl) {
+    return String(dataUrl).replace(/^data:image\/png;base64,/, '');
+  }
+
+  async function getSettings() {
+    const { Preferences } = getPlugins();
+    if (!Preferences) return { ...DEFAULTS };
+    const { value } = await Preferences.get({ key: SETTINGS_KEY });
+    if (!value) return { ...DEFAULTS };
+    try {
+      return { ...DEFAULTS, ...JSON.parse(value) };
+    } catch {
+      return { ...DEFAULTS };
+    }
+  }
+
+  async function persistSettings(settings) {
+    const { Preferences } = getPlugins();
+    const merged = { ...(await getSettings()), ...settings };
+    await Preferences.set({ key: SETTINGS_KEY, value: JSON.stringify(merged) });
+  }
+
+  window.api = {
+    vertex: {
+      async rewritePrompt(prompt) {
+        try {
+          const settings = await getSettings();
+          const rewritten = await window.GeminiClient.rewritePromptAsGameArtist(settings, prompt);
+          return { ok: true, prompt: rewritten };
+        } catch (err) {
+          return { ok: false, prompt, error: err.message || String(err) };
+        }
+      },
+      async generate(params) {
+        try {
+          const settings = await getSettings();
+          const images = await window.GeminiClient.generateImages(settings, params);
+          return { ok: true, images };
+        } catch (err) {
+          return { ok: false, error: err.message || String(err) };
+        }
+      },
+      async edit(params) {
+        try {
+          const settings = await getSettings();
+          const images = await window.GeminiClient.editImage(settings, params);
+          return { ok: true, images };
+        } catch (err) {
+          return { ok: false, error: err.message || String(err) };
+        }
+      },
+    },
+
+    file: {
+      async exportPng({ dataUrl, suggestedName }) {
+        const { Filesystem, Share } = getPlugins();
+        try {
+          const path = suggestedName || 'artwork.png';
+          const written = await Filesystem.writeFile({
+            path,
+            data: stripDataUrl(dataUrl),
+            directory: 'CACHE',
+          });
+          await Share.share({
+            title: 'ArtForge AI',
+            dialogTitle: "Enregistrer l'image",
+            files: [written.uri],
+          });
+          return { ok: true, path: written.uri };
+        } catch (err) {
+          return { ok: false, error: err.message || String(err) };
+        }
+      },
+    },
+
+    image: {
+      async saveLast(dataUrl) {
+        const { Filesystem } = getPlugins();
+        try {
+          await Filesystem.writeFile({
+            path: 'last-image.png',
+            data: stripDataUrl(dataUrl),
+            directory: 'DATA',
+          });
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: err.message || String(err) };
+        }
+      },
+      async loadLast() {
+        const { Filesystem } = getPlugins();
+        try {
+          const { data } = await Filesystem.readFile({ path: 'last-image.png', directory: 'DATA' });
+          return { ok: true, dataUrl: `data:image/png;base64,${data}` };
+        } catch {
+          return { ok: true, dataUrl: null };
+        }
+      },
+    },
+
+    settings: {
+      async get() {
+        return { ok: true, settings: await getSettings() };
+      },
+      async save(settings) {
+        try {
+          await persistSettings(settings);
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, error: err.message || String(err) };
+        }
+      },
+    },
+  };
+})();

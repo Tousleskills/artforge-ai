@@ -1,0 +1,8 @@
+{
+  "appId": "com.local.artforgeai",
+  "appName": "ArtForge AI",
+  "webDir": "src",
+  "android": {
+    "allowMixedContent": false
+  }
+}

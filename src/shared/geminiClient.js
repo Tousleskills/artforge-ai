@@ -150,4 +150,9 @@ async function editImage(settings, params) {
   return callGenerateContent(settings, settings.editModel, body);
 }
 
-module.exports = { generateImages, editImage, rewritePromptAsGameArtist };
+const GeminiClient = { generateImages, editImage, rewritePromptAsGameArtist };
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = GeminiClient;
+} else {
+  window.GeminiClient = GeminiClient;
+}

@@ -29,6 +29,11 @@ function loadSettings() {
   }
 }
 
+function saveSettings(settings) {
+  const merged = { ...DEFAULTS, ...loadSettings(), ...settings };
+  fs.writeFileSync(getSettingsPath(), JSON.stringify(merged, null, 2));
+}
+
 // La derniere image generee vit a cote de settings.json, pour la meme
 // raison de portabilite, et etre restauree dans le canvas au demarrage.
 function getLastImagePath() {
@@ -54,4 +59,4 @@ function loadLastImage() {
   }
 }
 
-module.exports = { loadSettings, DEFAULTS, saveLastImage, loadLastImage };
+module.exports = { loadSettings, saveSettings, DEFAULTS, saveLastImage, loadLastImage };

@@ -2,7 +2,8 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' https://generativelanguage.googleapis.com">
 <title>ArtForge AI</title>
 <link rel="stylesheet" href="styles.css" />
 </head>
@@ -22,6 +23,7 @@
     </div>
     <div class="toolbar-group toolbar-right">
       <span id="canvas-size-label" class="muted"></span>
+      <button id="btn-settings" title="Parametres"><span class="icon"><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="2.6"/><path d="M9 2.5v1.6M9 13.9v1.6M15.5 9h-1.6M4.1 9H2.5M13.3 4.7l-1.1 1.1M5.8 12.2l-1.1 1.1M13.3 13.3l-1.1-1.1M5.8 5.8L4.7 4.7"/></svg></span></button>
     </div>
   </header>
 
@@ -107,9 +109,27 @@
 
 <div id="toast" class="toast hidden"></div>
 
+<div id="settings-modal" class="modal hidden">
+  <div class="modal-content">
+    <h3>Parametres</h3>
+    <label>Cle API Gemini</label>
+    <input type="password" id="set-api-key" placeholder="AIza..." />
+    <label>Modele de generation</label>
+    <input type="text" id="set-generate-model" />
+    <label>Modele d'edition</label>
+    <input type="text" id="set-edit-model" />
+    <div class="row-buttons">
+      <button id="btn-settings-cancel">Annuler</button>
+      <button id="btn-settings-save" class="primary">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
 <script src="imageUtils.js"></script>
 <script src="palettes.js"></script>
 <script src="paintCanvas.js"></script>
+<script src="shared/geminiClient.js"></script>
+<script src="platformApi.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

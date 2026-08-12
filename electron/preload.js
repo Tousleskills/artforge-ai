@@ -13,4 +13,8 @@ contextBridge.exposeInMainWorld('api', {
     saveLast: (dataUrl) => ipcRenderer.invoke('image:saveLast', { dataUrl }),
     loadLast: () => ipcRenderer.invoke('image:loadLast'),
   },
+  settings: {
+    get: () => ipcRenderer.invoke('settings:load'),
+    save: (settings) => ipcRenderer.invoke('settings:save', settings),
+  },
 });
