@@ -29,4 +29,29 @@ function loadSettings() {
   }
 }
 
-module.exports = { loadSettings, DEFAULTS };
+// La derniere image generee vit a cote de settings.json, pour la meme
+// raison de portabilite, et etre restauree dans le canvas au demarrage.
+function getLastImagePath() {
+  const baseDir = app.isPackaged
+    ? path.dirname(app.getPath('exe'))
+    : path.join(__dirname, '..');
+  return path.join(baseDir, 'last-image.png');
+}
+
+function saveLastImage(dataUrl) {
+  const base64 = String(dataUrl).replace(/^data:image\/png;base64,/, '');
+  fs.writeFileSync(getLastImagePath(), Buffer.from(base64, 'base64'));
+}
+
+function loadLastImage() {
+  const imagePath = getLastImagePath();
+  if (!fs.existsSync(imagePath)) return null;
+  try {
+    const buffer = fs.readFileSync(imagePath);
+    return `data:image/png;base64,${buffer.toString('base64')}`;
+  } catch {
+    return null;
+  }
+}
+
+module.exports = { loadSettings, DEFAULTS, saveLastImage, loadLastImage };

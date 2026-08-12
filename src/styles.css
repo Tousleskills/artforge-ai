@@ -203,7 +203,6 @@ input[type="range"] {
   justify-content: center;
   padding: 10px;
   border-top: 1px solid var(--border);
-  background: var(--bg-1);
 }
 #canvas-stack {
   position: relative;

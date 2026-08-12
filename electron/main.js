@@ -1,7 +1,7 @@
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { loadSettings } = require('./settingsStore');
+const { loadSettings, saveLastImage, loadLastImage } = require('./settingsStore');
 const { generateImages, editImage, rewritePromptAsGameArtist } = require('./vertexClient');
 
 let mainWindow;
@@ -79,4 +79,23 @@ ipcMain.handle('file:exportPng', async (_evt, { dataUrl, suggestedName }) => {
   const base64 = dataUrl.replace(/^data:image\/png;base64,/, '');
   fs.writeFileSync(result.filePath, Buffer.from(base64, 'base64'));
   return { ok: true, path: result.filePath };
+});
+
+// ---------- Derniere image (restauree au demarrage) ----------
+
+ipcMain.handle('image:saveLast', (_evt, { dataUrl }) => {
+  try {
+    saveLastImage(dataUrl);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message || String(err) };
+  }
+});
+
+ipcMain.handle('image:loadLast', () => {
+  try {
+    return { ok: true, dataUrl: loadLastImage() };
+  } catch (err) {
+    return { ok: false, error: err.message || String(err) };
+  }
 });

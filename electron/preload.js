@@ -9,4 +9,8 @@ contextBridge.exposeInMainWorld('api', {
   file: {
     exportPng: (payload) => ipcRenderer.invoke('file:exportPng', payload),
   },
+  image: {
+    saveLast: (dataUrl) => ipcRenderer.invoke('image:saveLast', { dataUrl }),
+    loadLast: () => ipcRenderer.invoke('image:loadLast'),
+  },
 });

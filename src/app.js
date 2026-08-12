@@ -35,6 +35,12 @@
     document.getElementById('btn-export-png').disabled = !canvas.hasContent();
   }
 
+  // Persiste le rendu courant pour le restaurer au prochain demarrage.
+  // Non bloquant : un echec d'ecriture ne doit pas casser le flux de creation.
+  function persistLastImage() {
+    window.api.image.saveLast(canvas.exportFlattenedPNG()).catch(() => {});
+  }
+
   // ---------- Style et palette ----------
 
   const paletteSelect = document.getElementById('palette-select');
@@ -192,6 +198,7 @@
       canvas.loadSingleImage(loaded);
       updateSizeLabel();
       updateExportButtonState();
+      persistLastImage();
       setStatus(statusEl, 'Image generee.', 'success');
     } catch (err) {
       setStatus(statusEl, err.message || String(err), 'error');
@@ -249,6 +256,7 @@
             canvas.mergeMaskedResult(loaded);
             deactivateMaskTool();
             updateExportButtonState();
+            persistLastImage();
             toast('Edition appliquee a la zone masquee.');
           } catch (err) {
             toast(`Echec de l'application : ${err.message || err}`, true);
@@ -277,9 +285,23 @@
 
   // ---------- Initialisation ----------
 
+  async function restoreLastImage() {
+    try {
+      const result = await window.api.image.loadLast();
+      if (!result.ok || !result.dataUrl) return;
+      const loaded = await ImageUtils.loadImageFromDataUrl(result.dataUrl);
+      canvas.loadSingleImage(loaded);
+      updateSizeLabel();
+      updateExportButtonState();
+    } catch {
+      // Pas grave si la restauration echoue : on demarre juste avec un canvas vide.
+    }
+  }
+
   updateSizeLabel();
   updateZoomLabel();
   updateExportButtonState();
   paletteSelect.value = 'automne';
   renderPalettePreview();
+  restoreLastImage();
 })();
