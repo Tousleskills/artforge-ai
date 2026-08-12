@@ -6,10 +6,14 @@
   if (window.api) return;
 
   const SETTINGS_KEY = 'artforge-settings';
+  // Un fichier local non commite (src/shared/localDefaults.js, voir son
+  // .example.js) peut fournir une cle API par defaut embarquee au build,
+  // pour eviter de la retaper a la main apres l'installation sur Android.
   const DEFAULTS = {
     apiKey: '',
     generateModel: 'gemini-3-pro-image-preview',
     editModel: 'gemini-3-pro-image-preview',
+    ...(window.LOCAL_DEFAULTS || {}),
   };
 
   function getPlugins() {
