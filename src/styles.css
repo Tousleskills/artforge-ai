@@ -89,6 +89,7 @@ input[type="text"], input[type="number"], textarea, select {
   font-size: 12px;
 }
 textarea { resize: vertical; }
+.tab-panel > textarea { flex-shrink: 0; }
 
 label {
   display: block;
@@ -222,7 +223,7 @@ input[type="range"] {
 #canvas-footer {
   flex-shrink: 0;
   display: flex;
-  justify-content: center;
+  justify-content: flex-end;
   padding: 10px;
 }
 #canvas-stack {
