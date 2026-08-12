@@ -207,6 +207,7 @@ input[type="range"] {
   display: flex;
   justify-content: flex-end;
   padding: 10px;
+  padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
 }
 #canvas-stack {
   position: relative;
