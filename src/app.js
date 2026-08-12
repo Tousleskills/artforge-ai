@@ -114,7 +114,7 @@
   });
 
   function getSelectedStyle() {
-    return document.querySelector('input[name="art-style"]:checked').value;
+    return document.getElementById('gen-style').value;
   }
 
   function getSelectedPalette() {

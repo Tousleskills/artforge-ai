@@ -146,27 +146,6 @@ input[type="range"] {
   letter-spacing: 0.05em;
 }
 
-.style-options {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.style-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--bg-2);
-  cursor: pointer;
-  font-size: 12px;
-  text-transform: none;
-}
-.style-option:has(input:checked) { border-color: var(--accent); background: #23304d; }
-.style-option input { margin: 0; }
-.style-option .icon { width: 16px; height: 16px; }
-
 .palette-preview {
   margin-top: 10px;
 }
