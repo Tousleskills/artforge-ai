@@ -31,6 +31,10 @@
     document.getElementById('zoom-label').textContent = `${Math.round(canvas.zoom * 100)}%`;
   }
 
+  function updateExportButtonState() {
+    document.getElementById('btn-export-png').disabled = !canvas.hasContent();
+  }
+
   // ---------- Style et palette ----------
 
   const paletteSelect = document.getElementById('palette-select');
@@ -147,8 +151,8 @@
 
   window.addEventListener('keydown', (e) => {
     if (!e.ctrlKey) return;
-    if (e.key === 'z') { canvas.undo(); updateSizeLabel(); e.preventDefault(); }
-    if (e.key === 'y') { canvas.redo(); updateSizeLabel(); e.preventDefault(); }
+    if (e.key === 'z') { canvas.undo(); updateSizeLabel(); updateExportButtonState(); e.preventDefault(); }
+    if (e.key === 'y') { canvas.redo(); updateSizeLabel(); updateExportButtonState(); e.preventDefault(); }
   });
 
   // ---------- Onglets IA ----------
@@ -187,6 +191,7 @@
       const loaded = await ImageUtils.loadImageFromDataUrl(dataUrl);
       canvas.loadSingleImage(loaded);
       updateSizeLabel();
+      updateExportButtonState();
       setStatus(statusEl, 'Image generee.', 'success');
     } catch (err) {
       setStatus(statusEl, err.message || String(err), 'error');
@@ -243,6 +248,7 @@
             const loaded = await ImageUtils.loadImageFromDataUrl(dataUrl);
             canvas.mergeMaskedResult(loaded);
             deactivateMaskTool();
+            updateExportButtonState();
             toast('Edition appliquee a la zone masquee.');
           } catch (err) {
             toast(`Echec de l'application : ${err.message || err}`, true);
@@ -273,6 +279,7 @@
 
   updateSizeLabel();
   updateZoomLabel();
+  updateExportButtonState();
   paletteSelect.value = 'automne';
   renderPalettePreview();
 })();
