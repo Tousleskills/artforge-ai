@@ -127,17 +127,31 @@ class PaintCanvas {
     ctx.drawImage(this.imageCanvas, 0, 0, this.viewCanvasEl.width, this.viewCanvasEl.height);
   }
 
+  // Dessine le damier via un motif repetable (une seule passe) plutot que
+  // des milliers de fillRect individuels, ce qui devient tres couteux a
+  // fort zoom (ex: 8192px / 12px de cote ~= 466 000 rectangles).
+  _getCheckerPattern() {
+    if (!this._checkerPatternCanvas) {
+      const size = 12;
+      const tile = document.createElement('canvas');
+      tile.width = size * 2;
+      tile.height = size * 2;
+      const tctx = tile.getContext('2d');
+      tctx.fillStyle = '#2a2b2e';
+      tctx.fillRect(0, 0, size * 2, size * 2);
+      tctx.fillStyle = '#232427';
+      tctx.fillRect(size, 0, size, size);
+      tctx.fillRect(0, size, size, size);
+      this._checkerPatternCanvas = tile;
+    }
+    return this.checkerCtx.createPattern(this._checkerPatternCanvas, 'repeat');
+  }
+
   renderChecker() {
     const ctx = this.checkerCtx;
-    const size = 12;
     ctx.clearRect(0, 0, this.checkerCanvasEl.width, this.checkerCanvasEl.height);
-    for (let y = 0; y < this.checkerCanvasEl.height; y += size) {
-      for (let x = 0; x < this.checkerCanvasEl.width; x += size) {
-        const even = (Math.floor(x / size) + Math.floor(y / size)) % 2 === 0;
-        ctx.fillStyle = even ? '#2a2b2e' : '#232427';
-        ctx.fillRect(x, y, size, size);
-      }
-    }
+    ctx.fillStyle = this._getCheckerPattern();
+    ctx.fillRect(0, 0, this.checkerCanvasEl.width, this.checkerCanvasEl.height);
   }
 
   renderMaskOverlay() {
@@ -191,7 +205,9 @@ class PaintCanvas {
 
   pushUndoSnapshot() {
     this.undoStack.push(this._snapshot());
-    if (this.undoStack.length > 25) this.undoStack.shift();
+    // Chaque snapshot clone le canevas en pleine resolution (jusqu'a ~4 Mo pour
+    // 1024x1024) : profondeur volontairement modeste pour limiter la memoire.
+    if (this.undoStack.length > 15) this.undoStack.shift();
     this.redoStack = [];
   }
 

@@ -10,17 +10,33 @@ function stripDataUrl(base64OrDataUrl) {
   return match ? match[1] : base64OrDataUrl;
 }
 
+const REQUEST_TIMEOUT_MS = 90000;
+
 async function postGenerateContent(settings, model, body) {
   assertConfigured(settings);
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': settings.apiKey.trim(),
-    },
-    body: JSON.stringify(body),
-  });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  let res;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': settings.apiKey.trim(),
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      throw new Error("Le serveur n'a pas repondu a temps (timeout). Reessayez.");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeout);
+  }
 
   const text = await res.text();
   let data;
