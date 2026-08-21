@@ -10,6 +10,21 @@ function cloneCanvas(src) {
   return c;
 }
 
+// Budget memoire approximatif pour l'historique undo/redo (octets de pixels
+// RGBA cumules). Le canevas suit maintenant le format natif de chaque image
+// generee, potentiellement bien plus grand qu'un 1024x1024 fixe : une
+// profondeur fixe ne bornait plus la memoire de facon fiable, donc on evince
+// plutot les plus anciens snapshots au-dela de ce budget.
+const UNDO_MEMORY_BUDGET_BYTES = 120 * 1024 * 1024; // ~120 Mo
+
+function trimSnapshotStack(stack) {
+  let total = stack.reduce((sum, s) => sum + s.width * s.height * 4, 0);
+  while (total > UNDO_MEMORY_BUDGET_BYTES && stack.length > 1) {
+    const removed = stack.shift();
+    total -= removed.width * removed.height * 4;
+  }
+}
+
 class PaintCanvas {
   constructor({ viewCanvasEl, checkerCanvasEl, maskCanvasEl, cursorCanvasEl }) {
     this.viewCanvasEl = viewCanvasEl;
@@ -212,21 +227,21 @@ class PaintCanvas {
 
   pushUndoSnapshot() {
     this.undoStack.push(this._snapshot());
-    // Chaque snapshot clone le canevas en pleine resolution (jusqu'a ~4 Mo pour
-    // 1024x1024) : profondeur volontairement modeste pour limiter la memoire.
-    if (this.undoStack.length > 15) this.undoStack.shift();
+    trimSnapshotStack(this.undoStack);
     this.redoStack = [];
   }
 
   undo() {
     if (!this.undoStack.length) return;
     this.redoStack.push(this._snapshot());
+    trimSnapshotStack(this.redoStack);
     this._restore(this.undoStack.pop());
   }
 
   redo() {
     if (!this.redoStack.length) return;
     this.undoStack.push(this._snapshot());
+    trimSnapshotStack(this.undoStack);
     this._restore(this.redoStack.pop());
   }
 
@@ -338,8 +353,25 @@ class PaintCanvas {
     this.renderMaskOverlay();
   }
 
+  // Sous-echantillonne avant de scruter les pixels plutot que de lire toute la
+  // texture (potentiellement plusieurs megapixels) a chaque generation/edition.
+  // Fiable ici car le contenu vient toujours d'une image generee en plein
+  // cadre ou d'une fusion de masque de taille raisonnable, jamais d'un pixel
+  // isole (la peinture manuelle a ete retiree de ce canevas).
   hasContent() {
-    const data = this.imageCtx.getImageData(0, 0, this.width, this.height).data;
+    const probeSize = 64;
+    const scale = Math.min(probeSize / this.width, probeSize / this.height, 1);
+    const pw = Math.max(1, Math.round(this.width * scale));
+    const ph = Math.max(1, Math.round(this.height * scale));
+
+    if (!this._probeCanvas) this._probeCanvas = document.createElement('canvas');
+    this._probeCanvas.width = pw;
+    this._probeCanvas.height = ph;
+    const pctx = this._probeCanvas.getContext('2d', { willReadFrequently: true });
+    pctx.clearRect(0, 0, pw, ph);
+    pctx.drawImage(this.imageCanvas, 0, 0, pw, ph);
+
+    const data = pctx.getImageData(0, 0, pw, ph).data;
     for (let i = 3; i < data.length; i += 4) {
       if (data[i] > 0) return true;
     }

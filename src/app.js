@@ -8,6 +8,14 @@
 
   // ---------- Utilitaires UI ----------
 
+  function debounce(fn, delay) {
+    let timer;
+    return (...args) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fn(...args), delay);
+    };
+  }
+
   function toast(message, isError = false) {
     const el = document.getElementById('toast');
     el.textContent = message;
@@ -457,7 +465,10 @@
 
   // ---------- Recentrage ----------
 
-  window.addEventListener('resize', () => { canvas.fitToWindow(); updateZoomLabel(); });
+  // Debounce : un redimensionnement de fenetre declenche "resize" en rafale
+  // (parfois plusieurs dizaines de fois par seconde pendant un drag), chacun
+  // redessinant tout le canevas - inutilement couteux en CPU/batterie.
+  window.addEventListener('resize', debounce(() => { canvas.fitToWindow(); updateZoomLabel(); }, 150));
 
   // ---------- Initialisation ----------
 
@@ -475,14 +486,6 @@
   }
 
   // ---------- Persistance des prompts et choix d'options ----------
-
-  function debounce(fn, delay) {
-    let timer;
-    return (...args) => {
-      clearTimeout(timer);
-      timer = setTimeout(() => fn(...args), delay);
-    };
-  }
 
   // Non bloquant : un echec d'ecriture ne doit pas casser l'UI.
   function saveUiSetting(patch) {
