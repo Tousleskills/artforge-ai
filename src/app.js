@@ -48,6 +48,15 @@
     document.getElementById('view-canvas').classList.toggle('has-content', hasContent);
   }
 
+  // Rafraichit d'un bloc tout l'affichage derive de l'etat du canevas. Charger
+  // une image recalcule aussi le zoom d'ajustement : passer par ce point unique
+  // evite qu'un libelle reste desynchronise apres une operation qui l'a change.
+  function syncCanvasUi() {
+    updateSizeLabel();
+    updateZoomLabel();
+    updateContentDependentUi();
+  }
+
   // Slot ('generate' ou 'concept') dont provient l'image actuellement sur le
   // canevas : determine ou elle est persistee/restauree, pour que chaque
   // onglet garde sa propre derniere image plutot que de partager un seul slot.
@@ -266,8 +275,8 @@
 
   window.addEventListener('keydown', (e) => {
     if (!e.ctrlKey) return;
-    if (e.key === 'z') { canvas.undo(); updateSizeLabel(); updateContentDependentUi(); e.preventDefault(); }
-    if (e.key === 'y') { canvas.redo(); updateSizeLabel(); updateContentDependentUi(); e.preventDefault(); }
+    if (e.key === 'z') { canvas.undo(); syncCanvasUi(); e.preventDefault(); }
+    if (e.key === 'y') { canvas.redo(); syncCanvasUi(); e.preventDefault(); }
   });
 
   // ---------- Onglets IA ----------
@@ -297,8 +306,7 @@
       } else {
         canvas.newCanvas(1024, 1024, 'transparent');
       }
-      updateSizeLabel();
-      updateContentDependentUi();
+      syncCanvasUi();
     } catch {
       // Pas grave si le chargement echoue : le canevas garde son etat actuel.
     }
@@ -335,8 +343,7 @@
         const dataUrl = await applyStylePostProcessing(result.images[0], stylePanel);
         const loaded = await ImageUtils.loadImageFromDataUrl(dataUrl);
         canvas.loadSingleImage(loaded);
-        updateSizeLabel();
-        updateContentDependentUi();
+        syncCanvasUi();
         persistLastImage();
         const totalCost = rewrite.cost + (result.cost || 0);
         const chosenFormat = rewrite.aspectRatio ? `format ${rewrite.aspectRatio}, ` : '';
@@ -424,7 +431,7 @@
             const loaded = await ImageUtils.loadImageFromDataUrl(dataUrl);
             canvas.mergeMaskedResult(loaded);
             deactivateMaskTool();
-            updateContentDependentUi();
+            syncCanvasUi();
             persistLastImage();
             toast('Edition appliquee a la zone masquee.');
           } catch (err) {
@@ -527,8 +534,7 @@
       if (!result.ok || !result.dataUrl) return;
       const loaded = await ImageUtils.loadImageFromDataUrl(result.dataUrl);
       canvas.loadSingleImage(loaded);
-      updateSizeLabel();
-      updateContentDependentUi();
+      syncCanvasUi();
     } catch {
       // Pas grave si la restauration echoue : on demarre juste avec un canvas vide.
     }
@@ -580,9 +586,7 @@
     bindPersistedSelect('concept-palette-select', 'conceptPalette');
   }
 
-  updateSizeLabel();
-  updateZoomLabel();
-  updateContentDependentUi();
+  syncCanvasUi();
   restoreUiSettings();
   restoreLastImage();
 })();
