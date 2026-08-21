@@ -16,15 +16,25 @@ window.ART_STYLES = {
   ],
   concept: [
     {
-      id: 'game-concept',
-      label: 'Concept jeu video',
-      suffix: ' Style concept art de jeu video, peinture numerique exploratoire, composition et ambiance lisibles, rendu expressif type illustration de pre-production.',
+      id: 'anime',
+      label: 'Anime',
+      suffix: " Style anime/manga, lignes nettes, ombrage cel-shading, couleurs vives et expressives, cadrage dynamique typique de l'illustration japonaise.",
+    },
+    {
+      id: 'digital-painting',
+      label: 'Digital Painting',
+      suffix: ' Style digital painting, peinture numerique detaillee, coups de pinceau visibles, rendu lumineux et texture riche, illustration de concept art professionnelle.',
       default: true,
     },
     {
-      id: '3d-concept',
-      label: 'Concept 3D / modelisation',
-      suffix: ' Style concept pense pour la modelisation 3D : formes et volumes clarifies, silhouette lisible, eclairage studio neutre, plusieurs vues ou angles suggeres, references precises de materiaux et de proportions pour un modeleur.',
+      id: 'low-poly',
+      label: 'Low Poly',
+      suffix: ' Style low poly, formes geometriques simplifiees et facettees, aplats de couleur nets, esthetique stylisee typique du rendu 3D low poly.',
+    },
+    {
+      id: '3d-cartoon',
+      label: '3D Dessin Anime',
+      suffix: " Style 3D stylise type dessin anime/cartoon (rendu proche d'une production d'animation 3D), formes rondes et exagerees, couleurs saturees, eclairage doux et chaleureux.",
     },
   ],
 };
