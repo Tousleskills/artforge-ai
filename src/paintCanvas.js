@@ -306,10 +306,17 @@ class PaintCanvas {
       if (this.onMaskChange) this.onMaskChange();
     });
     el.addEventListener('pointermove', (e) => {
+      // Hors mode masque, le canevas est une simple visionneuse : sortir tout
+      // de suite evite, a chaque mouvement de souris sur l'image, un reflow
+      // (getBoundingClientRect) et l'effacement complet du canevas de curseur.
+      if (!this.maskMode) return;
+
       const rect = el.getBoundingClientRect();
       this.renderCursor(e.clientX - rect.left, e.clientY - rect.top);
-      if (!this.drawing || !this.maskMode) return;
-      const [x, y] = this._toNative(e);
+      if (!this.drawing) return;
+
+      // Le rect vient d'etre mesure : le reutiliser evite un second reflow.
+      const [x, y] = this._toNative(e, rect);
       const [lx, ly] = this._lastPoint || [x, y];
       const dist = Math.hypot(x - lx, y - ly);
       const spacing = Math.max(1, this.brush.size * 0.22);
@@ -320,15 +327,14 @@ class PaintCanvas {
       this._lastPoint = [x, y];
       this.renderMaskOverlay();
     });
-    el.addEventListener('pointerleave', () => this.renderCursor(null, null));
+    el.addEventListener('pointerleave', () => { if (this.maskMode) this.renderCursor(null, null); });
     window.addEventListener('pointerup', () => {
       this.drawing = false;
       this._lastPoint = null;
     });
   }
 
-  _toNative(e) {
-    const rect = this.viewCanvasEl.getBoundingClientRect();
+  _toNative(e, rect = this.viewCanvasEl.getBoundingClientRect()) {
     const x = ((e.clientX - rect.left) / rect.width) * this.width;
     const y = ((e.clientY - rect.top) / rect.height) * this.height;
     return [x, y];
@@ -382,6 +388,13 @@ class PaintCanvas {
 
   exportFlattenedPNG() {
     return this.imageCanvas.toDataURL('image/png');
+  }
+
+  // Variante pour l'affichage en page : l'encodage PNG se fait hors du thread
+  // principal et sans passer par une chaine base64 (~33% plus lourde que les
+  // octets bruts), contrairement a toDataURL qui bloque pendant l'encodage.
+  exportFlattenedBlob() {
+    return new Promise((resolve) => this.imageCanvas.toBlob(resolve, 'image/png'));
   }
 
   exportForApi(maxDim = 1024) {

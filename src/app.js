@@ -491,17 +491,32 @@
     return !fullscreenViewer.classList.contains('hidden');
   }
 
+  // URL de l'image affichee, a revoquer a la fermeture : sans cela le blob
+  // pleine resolution resterait en memoire jusqu'au rechargement de la page.
+  let fullscreenObjectUrl = null;
+
+  function releaseFullscreenImage() {
+    fullscreenImage.removeAttribute('src');
+    if (fullscreenObjectUrl) {
+      URL.revokeObjectURL(fullscreenObjectUrl);
+      fullscreenObjectUrl = null;
+    }
+  }
+
   function closeFullscreenImage() {
     fullscreenViewer.classList.add('hidden');
-    // Libere la copie pleine resolution plutot que de la garder en memoire.
-    fullscreenImage.removeAttribute('src');
+    releaseFullscreenImage();
   }
 
   // En mode masque, un clic sert a peindre : on n'ouvre le plein ecran que
   // hors de ce mode, et seulement s'il y a une image a montrer.
-  document.getElementById('view-canvas').addEventListener('click', () => {
+  document.getElementById('view-canvas').addEventListener('click', async () => {
     if (maskActive || !canvas.hasContent()) return;
-    fullscreenImage.src = canvas.exportFlattenedPNG();
+    const blob = await canvas.exportFlattenedBlob();
+    if (!blob) return;
+    releaseFullscreenImage();
+    fullscreenObjectUrl = URL.createObjectURL(blob);
+    fullscreenImage.src = fullscreenObjectUrl;
     fullscreenViewer.classList.remove('hidden');
   });
 
