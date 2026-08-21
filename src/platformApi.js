@@ -16,6 +16,8 @@
     ...(window.LOCAL_DEFAULTS || {}),
   };
 
+  const IMAGE_SLOTS = new Set(['generate', 'concept']);
+
   function getPlugins() {
     return (window.Capacitor && window.Capacitor.Plugins) || {};
   }
@@ -99,8 +101,11 @@
 
     image: {
       // Un fichier distinct par onglet (generate / concept) : chacun garde sa
-      // propre derniere image plutot que de partager un seul slot.
+      // propre derniere image plutot que de partager un seul slot. Liste
+      // blanche stricte pour eviter qu'un slot du type "../autre-fichier"
+      // ecrive/lise un fichier hors des slots prevus.
       async saveLast(slot, dataUrl) {
+        if (!IMAGE_SLOTS.has(slot)) return { ok: false, error: `Slot d'image invalide : ${slot}` };
         const { Filesystem } = getPlugins();
         try {
           await Filesystem.writeFile({
@@ -114,6 +119,7 @@
         }
       },
       async loadLast(slot) {
+        if (!IMAGE_SLOTS.has(slot)) return { ok: true, dataUrl: null };
         const { Filesystem } = getPlugins();
         try {
           const { data } = await Filesystem.readFile({ path: `last-image-${slot}.png`, directory: 'DATA' });

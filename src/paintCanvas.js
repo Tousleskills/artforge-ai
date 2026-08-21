@@ -39,24 +39,31 @@ class PaintCanvas {
 
   // ---------- Cycle de vie du canevas ----------
 
-  newCanvas(width, height, background = 'transparent') {
-    this.width = width;
-    this.height = height;
-
+  // Alloue les canevas hors-ecran (image + masque) a la taille donnee et
+  // reinitialise l'etat du masque. Facteur commun entre newCanvas() (canevas
+  // vide) et loadSingleImage() (canevas rempli par une image chargee).
+  _allocateBuffers(width, height) {
     this.imageCanvas = document.createElement('canvas');
     this.imageCanvas.width = width;
     this.imageCanvas.height = height;
     this.imageCtx = this.imageCanvas.getContext('2d');
-    if (background === 'white') {
-      this.imageCtx.fillStyle = '#ffffff';
-      this.imageCtx.fillRect(0, 0, width, height);
-    }
 
     this.maskCanvasNative = document.createElement('canvas');
     this.maskCanvasNative.width = width;
     this.maskCanvasNative.height = height;
     this.maskCtxNative = this.maskCanvasNative.getContext('2d');
     this._maskHasContent = false;
+  }
+
+  newCanvas(width, height, background = 'transparent') {
+    this.width = width;
+    this.height = height;
+
+    this._allocateBuffers(width, height);
+    if (background === 'white') {
+      this.imageCtx.fillStyle = '#ffffff';
+      this.imageCtx.fillRect(0, 0, width, height);
+    }
 
     this.brush.size = Math.max(16, Math.round(Math.min(width, height) * 0.06));
 
@@ -322,18 +329,8 @@ class PaintCanvas {
 
     this.width = img.width;
     this.height = img.height;
-
-    this.imageCanvas = document.createElement('canvas');
-    this.imageCanvas.width = this.width;
-    this.imageCanvas.height = this.height;
-    this.imageCtx = this.imageCanvas.getContext('2d');
+    this._allocateBuffers(this.width, this.height);
     this.imageCtx.drawImage(img, 0, 0, this.width, this.height);
-
-    this.maskCanvasNative = document.createElement('canvas');
-    this.maskCanvasNative.width = this.width;
-    this.maskCanvasNative.height = this.height;
-    this.maskCtxNative = this.maskCanvasNative.getContext('2d');
-    this._maskHasContent = false;
 
     this._fitZoom();
     this._resizeCanvases();

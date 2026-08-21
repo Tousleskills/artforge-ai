@@ -38,7 +38,16 @@ function saveSettings(settings) {
 // raison de portabilite, et etre restauree dans le canvas au demarrage.
 // Un fichier distinct par onglet (generate / concept) : chacun garde sa
 // propre derniere image plutot que de partager un seul slot.
+// Liste blanche stricte : "slot" vient du processus renderer via IPC, donc
+// non fiable a priori (l'IPC Electron ne doit jamais faire confiance aux
+// valeurs du renderer) - sans elle, un slot comme "../../../autre-fichier"
+// permettrait d'ecrire/lire un fichier arbitraire hors du dossier prevu.
+const LAST_IMAGE_SLOTS = new Set(['generate', 'concept']);
+
 function getLastImagePath(slot) {
+  if (!LAST_IMAGE_SLOTS.has(slot)) {
+    throw new Error(`Slot d'image invalide : ${slot}`);
+  }
   const baseDir = app.isPackaged
     ? path.dirname(app.getPath('exe'))
     : path.join(__dirname, '..');

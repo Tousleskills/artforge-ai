@@ -35,10 +35,18 @@ import java.io.OutputStream;
 )
 public class DownloadsPlugin extends Plugin {
 
+    // Ne garde que le nom de fichier final (aucun separateur de chemin), pour
+    // qu'un "fileName" du style "../../autre-dossier/x.png" ne puisse pas
+    // faire ecrire saveLegacy() en dehors du dossier public Telechargements.
+    private static String sanitizeFileName(String fileName) {
+        String name = new File(fileName == null ? "artwork.png" : fileName).getName();
+        return name.isEmpty() ? "artwork.png" : name;
+    }
+
     @PluginMethod
     public void saveToDownloads(PluginCall call) {
         String data = call.getString("data");
-        String fileName = call.getString("fileName", "artwork.png");
+        String fileName = sanitizeFileName(call.getString("fileName", "artwork.png"));
         if (data == null) {
             call.reject("Donnees d'image manquantes.");
             return;
@@ -58,7 +66,7 @@ public class DownloadsPlugin extends Plugin {
     @PermissionCallback
     private void legacySaveCallback(PluginCall call) {
         String data = call.getString("data");
-        String fileName = call.getString("fileName", "artwork.png");
+        String fileName = sanitizeFileName(call.getString("fileName", "artwork.png"));
         if (getPermissionState("storage") == PermissionState.GRANTED) {
             saveLegacy(call, data, fileName);
         } else {
