@@ -317,7 +317,7 @@
         const rewrite = await rewritePrompt(prompt);
         setStatus(statusEl, 'Generation en cours...', null);
         const fullPrompt = rewrite.prompt + aspectConfig.promptSuffix + stylePanel.buildStyleAndPaletteSuffix();
-        const result = await window.api.vertex.generate({ prompt: fullPrompt, sampleCount: 1, aspectRatio: aspectConfig.apiRatio });
+        const result = await window.api.vertex.generate({ prompt: fullPrompt, aspectRatio: aspectConfig.apiRatio });
         if (!result.ok) { setStatus(statusEl, result.error, 'error'); return; }
         if (result.images.length === 0) { setStatus(statusEl, 'Aucune image renvoyee.', 'error'); return; }
 
@@ -391,13 +391,12 @@
         imageBase64: baseImage,
         maskBase64: maskImage,
         editMode,
-        sampleCount: 2,
       });
       if (!result.ok) { setStatus(statusEl, result.error, 'error'); return; }
       if (result.images.length === 0) { setStatus(statusEl, 'Aucune image renvoyee.', 'error'); return; }
 
       const totalCost = rewrite.cost + (result.cost || 0);
-      setStatus(statusEl, `${result.images.length} variante(s) (${formatCost(totalCost)} estime). Cliquez pour appliquer sur la zone masquee.`, 'success');
+      setStatus(statusEl, `${result.images.length} resultat(s) (${formatCost(totalCost)} estime). Cliquez pour appliquer sur la zone masquee.`, 'success');
 
       for (const rawDataUrl of result.images) {
         const dataUrl = await applyStylePostProcessing(rawDataUrl, genStylePanel);

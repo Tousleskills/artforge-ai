@@ -144,17 +144,17 @@ async function rewritePromptAsConceptArtist(settings, userPrompt) {
 
 async function generateImages(settings, params) {
   assertConfigured(settings);
-  const { prompt, sampleCount = 1, aspectRatio = '1:1' } = params;
+  const { prompt, aspectRatio = '1:1' } = params;
   if (!prompt || !prompt.trim()) {
     throw new Error('Le prompt de generation est vide.');
   }
 
   const body = {
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    // Pas de candidateCount : voir la note dans editImage().
     generationConfig: {
       responseModalities: ['TEXT', 'IMAGE'],
       imageConfig: { aspectRatio },
-      candidateCount: Math.min(Math.max(sampleCount, 1), 4),
     },
   };
 
@@ -166,29 +166,38 @@ async function editImage(settings, params) {
   const {
     prompt,
     imageBase64,
+    maskBase64,
     editMode = 'inpainting-insert',
-    sampleCount = 1,
   } = params;
 
   if (!imageBase64) throw new Error("Aucune image de base fournie pour l'edition.");
 
+  // Le modele n'accepte pas de masque binaire comme les anciens modeles Imagen :
+  // on lui envoie le masque comme 2e image et on le decrit dans l'instruction,
+  // seule facon de cibler une zone precise avec l'API Gemini actuelle.
+  const maskExplanation = maskBase64
+    ? " Une deuxieme image est fournie : c'est un masque noir et blanc de la meme taille que l'image a editer. Les zones BLANCHES du masque indiquent exactement la region a modifier ; tout ce qui est NOIR doit rester strictement identique, pixel pour pixel."
+    : '';
+
   const instruction = editMode === 'inpainting-remove'
-    ? `Supprime l'element suivant de l'image et remplis la zone de maniere naturelle et coherente avec le reste de l'image : ${prompt || 'l\'element indique'}. Garde le reste de l'image identique.`
-    : `Modifie cette image en respectant cette instruction, en gardant le reste de l'image identique : ${prompt}`;
+    ? `Supprime l'element suivant de l'image et remplis la zone de maniere naturelle et coherente avec le reste de l'image : ${prompt || 'l\'element indique'}. Garde le reste de l'image identique.${maskExplanation}`
+    : `Modifie cette image en respectant cette instruction, en gardant le reste de l'image identique : ${prompt}${maskExplanation}`;
+
+  const parts = [
+    { text: instruction },
+    { inlineData: { mimeType: 'image/png', data: stripDataUrl(imageBase64) } },
+  ];
+  if (maskBase64) {
+    parts.push({ inlineData: { mimeType: 'image/png', data: stripDataUrl(maskBase64) } });
+  }
 
   const body = {
-    contents: [
-      {
-        role: 'user',
-        parts: [
-          { text: instruction },
-          { inlineData: { mimeType: 'image/png', data: stripDataUrl(imageBase64) } },
-        ],
-      },
-    ],
+    contents: [{ role: 'user', parts }],
+    // Pas de candidateCount : les modeles Gemini Image refusent toute valeur > 1
+    // ("multiple candidates is not enabled for this model") et la valeur par
+    // defaut (1 candidat) est la seule acceptee.
     generationConfig: {
       responseModalities: ['TEXT', 'IMAGE'],
-      candidateCount: Math.min(Math.max(sampleCount, 1), 4),
     },
   };
 
