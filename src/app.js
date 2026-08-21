@@ -203,10 +203,13 @@
   }
 
   // Reecrit le prompt utilisateur avec un role de concept artist avant generation.
+  // Le modele choisit aussi le format le mieux adapte au sujet (aspectRatio).
   async function rewriteWithConceptArtist(prompt) {
     if (!prompt) return { prompt, cost: 0 };
     const result = await window.api.vertex.rewriteConceptPrompt(prompt);
-    return result.ok ? { prompt: result.prompt, cost: result.cost || 0 } : { prompt, cost: 0 };
+    return result.ok
+      ? { prompt: result.prompt, aspectRatio: result.aspectRatio, cost: result.cost || 0 }
+      : { prompt, cost: 0 };
   }
 
   // ---------- Format / aspect ratio ----------
@@ -317,7 +320,10 @@
         const rewrite = await rewritePrompt(prompt);
         setStatus(statusEl, 'Generation en cours...', null);
         const fullPrompt = rewrite.prompt + aspectConfig.promptSuffix + stylePanel.buildStyleAndPaletteSuffix();
-        const result = await window.api.vertex.generate({ prompt: fullPrompt, aspectRatio: aspectConfig.apiRatio });
+        // Un format choisi par le modele (onglet Concept) prime sur le format
+        // par defaut / le selecteur de l'onglet.
+        const apiRatio = rewrite.aspectRatio || aspectConfig.apiRatio;
+        const result = await window.api.vertex.generate({ prompt: fullPrompt, aspectRatio: apiRatio });
         if (!result.ok) { setStatus(statusEl, result.error, 'error'); return; }
         if (result.images.length === 0) { setStatus(statusEl, 'Aucune image renvoyee.', 'error'); return; }
 
@@ -328,7 +334,8 @@
         updateExportButtonState();
         persistLastImage();
         const totalCost = rewrite.cost + (result.cost || 0);
-        setStatus(statusEl, `${successLabel} (${formatCost(totalCost)} estime)`, 'success');
+        const chosenFormat = rewrite.aspectRatio ? `format ${rewrite.aspectRatio}, ` : '';
+        setStatus(statusEl, `${successLabel} (${chosenFormat}${formatCost(totalCost)} estime)`, 'success');
       } catch (err) {
         setStatus(statusEl, err.message || String(err), 'error');
       } finally {
@@ -349,7 +356,9 @@
     imageSlot: 'generate',
   });
 
-  // Pas de selecteur de format pour les concepts : ratio libre par defaut, sans contrainte de composition.
+  // Pas de selecteur de format pour les concepts : c'est le modele qui choisit
+  // le format adapte au sujet lors de la reecriture du prompt. Le 4:3 ci-dessous
+  // ne sert que de repli si le modele n'a rien propose de valide.
   setupGenerateHandler({
     buttonId: 'btn-generate-concept',
     promptId: 'concept-prompt',

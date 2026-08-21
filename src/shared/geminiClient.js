@@ -127,7 +127,25 @@ async function rewritePromptAsGameArtist(settings, userPrompt) {
   return { prompt: textPart.text.trim(), cost: estimateTextCallCost(data.usageMetadata) };
 }
 
-const CONCEPT_ART_INSTRUCTION = `Tu es un concept artist professionnel specialise en direction artistique pour des jeux video Unity.\n\n${PROJECT_CONTEXT}\n\nOn va te donner une idee a explorer pour ce jeu. Reecris-la en un prompt de generation d'image detaille et precis, oriente concept art d'exploration (ambiance, composition, materiaux, eclairage), en respectant strictement le contexte et le style du projet decrits ci-dessus. Quel que soit le sujet (personnage, creature, objet, batiment, environnement...), precise explicitement dans le prompt qu'il doit etre represente isole sur un fond neutre ou uni, sans scene, decor ni arriere-plan illustre autour, et qu'aucun autre sujet n'apparait. Si le sujet est un personnage ou une creature, precise que l'image doit montrer exactement DEUX vues du meme sujet cote a cote sur ce meme fond : a gauche la vue de FACE, a droite la vue de DOS, a la meme echelle et alignees sur la meme ligne de sol, comme une planche de reference (turnaround) pour la modelisation 3D. Les deux vues doivent etre en pied (de la tete aux pieds, entierement visibles dans le cadre) et en T-pose : debout, jambes droites et legerement ecartees, bras tendus a l'horizontale de chaque cote a hauteur d'epaules, paumes vers le bas, posture neutre et symetrique, sans pose dynamique ni mise en scene. Precise egalement que l'image ne doit contenir aucune annotation, texte, fleche, legende, interface, logo/watermark ni palette de couleurs (aucun nuancier ni vignette de teintes affiche a cote) : uniquement l'illustration du sujet lui-meme. Conserve l'intention originale de la description. Reponds uniquement avec le prompt reecrit, en une seule fois, sans introduction, explication ni guillemets.`;
+const CONCEPT_ART_INSTRUCTION = `Tu es un concept artist professionnel specialise en direction artistique pour des jeux video Unity.\n\n${PROJECT_CONTEXT}\n\nOn va te donner une idee a explorer pour ce jeu. Reecris-la en un prompt de generation d'image detaille et precis, oriente concept art d'exploration (ambiance, composition, materiaux, eclairage), en respectant strictement le contexte et le style du projet decrits ci-dessus. Quel que soit le sujet (personnage, creature, objet, batiment, environnement...), precise explicitement dans le prompt qu'il doit etre represente isole sur un fond neutre ou uni, sans scene, decor ni arriere-plan illustre autour, et qu'aucun autre sujet n'apparait. Si le sujet est un personnage ou une creature, precise que l'image doit montrer exactement DEUX vues du meme sujet cote a cote sur ce meme fond : a gauche la vue de FACE, a droite la vue de DOS, a la meme echelle et alignees sur la meme ligne de sol, comme une planche de reference (turnaround) pour la modelisation 3D. Les deux vues doivent etre en pied (de la tete aux pieds, entierement visibles dans le cadre) et en T-pose : debout, jambes droites et legerement ecartees, bras tendus a l'horizontale de chaque cote a hauteur d'epaules, paumes vers le bas, posture neutre et symetrique, sans pose dynamique ni mise en scene. Precise egalement que l'image ne doit contenir aucune annotation, texte, fleche, legende, interface, logo/watermark ni palette de couleurs (aucun nuancier ni vignette de teintes affiche a cote) : uniquement l'illustration du sujet lui-meme. Conserve l'intention originale de la description. Reponds avec le prompt reecrit, en une seule fois, sans introduction, explication ni guillemets, puis termine par une derniere ligne isolee au format exact "FORMAT: X:Y" indiquant le rapport d'image le plus adapte au sujet, choisi uniquement parmi : 1:1, 3:2, 2:3, 3:4, 4:3, 4:5, 5:4, 9:16, 16:9, 21:9. Choisis-le d'apres la forme du sujet : une planche de personnage face + dos cote a cote appelle un format proche du carre (1:1 ou 4:3), un sujet haut et etroit (tour, arbre, statue) un format portrait (3:4 ou 2:3), un decor large ou un batiment etendu un format paysage (16:9 ou 3:2), un objet compact 1:1. Cette ligne FORMAT ne fait pas partie du prompt lui-meme.`;
+
+// Formats acceptes par l'API image (doc Gemini). Sert de garde-fou : un format
+// invente par le modele est ignore plutot qu'envoye tel quel a l'API.
+const SUPPORTED_ASPECT_RATIOS = new Set(['1:1', '3:2', '2:3', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9']);
+
+// Detache la ligne "FORMAT: X:Y" finale du prompt reecrit. La ligne est retiree
+// dans tous les cas (elle n'a rien a faire dans le prompt image) ; le format
+// n'est retenu que s'il fait partie des valeurs supportees, sinon l'appelant
+// garde son format par defaut.
+function splitAspectRatio(text) {
+  const match = /\n?[ \t]*FORMAT[ \t]*:[ \t]*(\d{1,2}[ \t]*:[ \t]*\d{1,2})[ \t]*$/i.exec(text.trimEnd());
+  if (!match) return { prompt: text.trim(), aspectRatio: null };
+  const ratio = match[1].replace(/[ \t]/g, '');
+  return {
+    prompt: text.trimEnd().slice(0, match.index).trim(),
+    aspectRatio: SUPPORTED_ASPECT_RATIOS.has(ratio) ? ratio : null,
+  };
+}
 
 async function rewritePromptAsConceptArtist(settings, userPrompt) {
   const data = await postGenerateContent(settings, settings.generateModel, {
@@ -139,7 +157,8 @@ async function rewritePromptAsConceptArtist(settings, userPrompt) {
   if (!textPart) {
     throw new Error("Le modele n'a pas renvoye de texte pour la reecriture du prompt.");
   }
-  return { prompt: textPart.text.trim(), cost: estimateTextCallCost(data.usageMetadata) };
+  const { prompt, aspectRatio } = splitAspectRatio(textPart.text);
+  return { prompt, aspectRatio, cost: estimateTextCallCost(data.usageMetadata) };
 }
 
 async function generateImages(settings, params) {

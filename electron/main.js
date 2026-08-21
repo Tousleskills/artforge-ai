@@ -51,7 +51,7 @@ ipcMain.handle('vertex:rewriteConceptPrompt', async (_evt, { prompt }) => {
   const settings = loadSettings();
   try {
     const result = await rewritePromptAsConceptArtist(settings, prompt);
-    return { ok: true, prompt: result.prompt, cost: result.cost };
+    return { ok: true, prompt: result.prompt, aspectRatio: result.aspectRatio, cost: result.cost };
   } catch (err) {
     return { ok: false, prompt, error: err.message || String(err) };
   }

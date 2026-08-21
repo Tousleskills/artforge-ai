@@ -70,7 +70,7 @@
         try {
           const settings = await getSettings();
           const result = await window.GeminiClient.rewritePromptAsConceptArtist(settings, prompt);
-          return { ok: true, prompt: result.prompt, cost: result.cost };
+          return { ok: true, prompt: result.prompt, aspectRatio: result.aspectRatio, cost: result.cost };
         } catch (err) {
           return { ok: false, prompt, error: err.message || String(err) };
         }
