@@ -62,7 +62,8 @@
   }
 
   // Cree un panneau Style + Palette independant (un par onglet de generation : Generer, Concept).
-  function createStylePanel({ styleSelectId, paletteSelectId, palettePreviewId }) {
+  // styleTexts associe chaque valeur du select Style au texte ajoute au prompt.
+  function createStylePanel({ styleSelectId, paletteSelectId, palettePreviewId, styleTexts }) {
     const styleSelect = document.getElementById(styleSelectId);
     const paletteSelect = document.getElementById(paletteSelectId);
     const previewEl = document.getElementById(palettePreviewId);
@@ -128,10 +129,7 @@
     }
 
     function buildStyleAndPaletteSuffix() {
-      const style = getSelectedStyle();
-      const styleText = style === 'pixel-art'
-        ? ' Style pixel art retro, formes simples, contours nets, sans degrades lisses.'
-        : ' Style peinture numerique a la main, coups de pinceau visibles, rendu artistique et texture.';
+      const styleText = styleTexts[getSelectedStyle()] || '';
       const palette = getSelectedPalette();
       const paletteText = palette
         ? ` Utilise uniquement cette palette de couleurs : ${palette.colors.map((c) => `${c.name} (${c.hex})`).join(', ')}.`
@@ -148,8 +146,25 @@
     };
   }
 
-  const genStylePanel = createStylePanel({ styleSelectId: 'gen-style', paletteSelectId: 'palette-select', palettePreviewId: 'palette-preview' });
-  const conceptStylePanel = createStylePanel({ styleSelectId: 'concept-style', paletteSelectId: 'concept-palette-select', palettePreviewId: 'concept-palette-preview' });
+  const genStylePanel = createStylePanel({
+    styleSelectId: 'gen-style',
+    paletteSelectId: 'palette-select',
+    palettePreviewId: 'palette-preview',
+    styleTexts: {
+      'pixel-art': ' Style pixel art retro, formes simples, contours nets, sans degrades lisses.',
+      'hand-painting': ' Style peinture numerique a la main, coups de pinceau visibles, rendu artistique et texture.',
+    },
+  });
+
+  const conceptStylePanel = createStylePanel({
+    styleSelectId: 'concept-style',
+    paletteSelectId: 'concept-palette-select',
+    palettePreviewId: 'concept-palette-preview',
+    styleTexts: {
+      'game-concept': ' Style concept art de jeu video, peinture numerique exploratoire, composition et ambiance lisibles, rendu expressif type illustration de pre-production.',
+      '3d-concept': ' Style concept pense pour la modelisation 3D : formes et volumes clarifies, silhouette lisible, eclairage studio neutre, plusieurs vues ou angles suggeres, references precises de materiaux et de proportions pour un modeleur.',
+    },
+  });
 
   async function applyStylePostProcessing(dataUrl, stylePanel) {
     if (stylePanel.getSelectedStyle() !== 'pixel-art') return dataUrl;
