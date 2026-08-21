@@ -1,4 +1,4 @@
-# ArtForge AI
+# Elorn Generator
 
 Application de bureau Windows (Electron) pour generer et editer des images avec les
 modeles d'image de Google (Gemini 3 Pro Image, alias "Nano Banana Pro") via l'API Gemini,

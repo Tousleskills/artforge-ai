@@ -1,6 +1,6 @@
 {
   "appId": "com.local.artforgeai",
-  "appName": "ArtForge AI",
+  "appName": "Elorn Generator",
   "webDir": "src",
   "android": {
     "allowMixedContent": false

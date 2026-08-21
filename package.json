@@ -1,5 +1,5 @@
 {
-  "name": "artforge-ai",
+  "name": "elorn-generator",
   "version": "1.0.0",
   "description": "Logiciel de peinture numerique pour Windows (calques, pinceaux) avec generation et edition d'images via les modeles Gemini Image de Google",
   "main": "electron/main.js",
@@ -24,7 +24,7 @@
   },
   "build": {
     "appId": "com.local.artforge-ai",
-    "productName": "ArtForge AI",
+    "productName": "Elorn Generator",
     "win": {
       "target": "nsis"
     },
