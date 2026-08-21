@@ -474,12 +474,63 @@
     }
   }
 
+  // ---------- Persistance des prompts et choix d'options ----------
+
+  function debounce(fn, delay) {
+    let timer;
+    return (...args) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => fn(...args), delay);
+    };
+  }
+
+  // Non bloquant : un echec d'ecriture ne doit pas casser l'UI.
+  function saveUiSetting(patch) {
+    window.api.settings.save(patch).catch(() => {});
+  }
+  const saveUiSettingDebounced = debounce(saveUiSetting, 500);
+
+  function bindPersistedInput(id, key, initialValue) {
+    const el = document.getElementById(id);
+    el.value = initialValue || '';
+    el.addEventListener('input', () => saveUiSettingDebounced({ [key]: el.value }));
+  }
+
+  function bindPersistedSelect(id, key) {
+    document.getElementById(id).addEventListener('change', (e) => saveUiSetting({ [key]: e.target.value }));
+  }
+
+  // Restaure les derniers prompts et choix d'options (Style, Palette, Format,
+  // Mode d'edition), puis persiste chaque changement ulterieur.
+  async function restoreUiSettings() {
+    const result = await window.api.settings.get();
+    const s = (result && result.settings) || {};
+
+    bindPersistedInput('gen-prompt', 'genPrompt', s.genPrompt);
+    bindPersistedInput('concept-prompt', 'conceptPrompt', s.conceptPrompt);
+    bindPersistedInput('edit-prompt', 'editPrompt', s.editPrompt);
+
+    if (s.genStyle) document.getElementById('gen-style').value = s.genStyle;
+    if (s.genAspect) document.getElementById('gen-aspect').value = s.genAspect;
+    if (s.conceptStyle) document.getElementById('concept-style').value = s.conceptStyle;
+    if (s.editMode) document.getElementById('edit-mode').value = s.editMode;
+
+    genStylePanel.setPaletteValue(s.genPalette || 'automne');
+    genStylePanel.renderPreview();
+    conceptStylePanel.setPaletteValue(s.conceptPalette || 'automne');
+    conceptStylePanel.renderPreview();
+
+    bindPersistedSelect('gen-style', 'genStyle');
+    bindPersistedSelect('gen-aspect', 'genAspect');
+    bindPersistedSelect('concept-style', 'conceptStyle');
+    bindPersistedSelect('edit-mode', 'editMode');
+    bindPersistedSelect('palette-select', 'genPalette');
+    bindPersistedSelect('concept-palette-select', 'conceptPalette');
+  }
+
   updateSizeLabel();
   updateZoomLabel();
   updateExportButtonState();
-  genStylePanel.setPaletteValue('automne');
-  genStylePanel.renderPreview();
-  conceptStylePanel.setPaletteValue('automne');
-  conceptStylePanel.renderPreview();
+  restoreUiSettings();
   restoreLastImage();
 })();

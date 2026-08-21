@@ -13,6 +13,17 @@
     apiKey: '',
     generateModel: 'gemini-3-pro-image-preview',
     editModel: 'gemini-3-pro-image-preview',
+    // Derniers prompts et choix d'options (Style, Palette, Format, Mode d'edition),
+    // restaures au demarrage pour reprendre l'app la ou on l'a laissee.
+    genPrompt: '',
+    genStyle: '',
+    genPalette: '',
+    genAspect: '',
+    conceptPrompt: '',
+    conceptStyle: '',
+    conceptPalette: '',
+    editPrompt: '',
+    editMode: '',
     ...(window.LOCAL_DEFAULTS || {}),
   };
 
