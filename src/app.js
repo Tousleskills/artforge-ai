@@ -189,19 +189,24 @@
     return ImageUtils.pixelateForStyle(dataUrl, 64);
   }
 
+  // Formate un cout estime en dollars (ex: 0.0157 -> "~$0,0157").
+  function formatCost(usd) {
+    return `~$${usd.toFixed(4).replace('.', ',')}`;
+  }
+
   // Reecrit le prompt utilisateur avec un role de game artist avant generation.
   // En cas d'echec, on continue avec le prompt original plutot que de bloquer.
   async function rewriteWithGameArtist(prompt) {
-    if (!prompt) return prompt;
+    if (!prompt) return { prompt, cost: 0 };
     const result = await window.api.vertex.rewritePrompt(prompt);
-    return result.ok ? result.prompt : prompt;
+    return result.ok ? { prompt: result.prompt, cost: result.cost || 0 } : { prompt, cost: 0 };
   }
 
   // Reecrit le prompt utilisateur avec un role de concept artist avant generation.
   async function rewriteWithConceptArtist(prompt) {
-    if (!prompt) return prompt;
+    if (!prompt) return { prompt, cost: 0 };
     const result = await window.api.vertex.rewriteConceptPrompt(prompt);
-    return result.ok ? result.prompt : prompt;
+    return result.ok ? { prompt: result.prompt, cost: result.cost || 0 } : { prompt, cost: 0 };
   }
 
   // ---------- Format / aspect ratio ----------
@@ -309,9 +314,9 @@
       activeImageSlot = imageSlot;
 
       try {
-        const artistPrompt = await rewritePrompt(prompt);
+        const rewrite = await rewritePrompt(prompt);
         setStatus(statusEl, 'Generation en cours...', null);
-        const fullPrompt = artistPrompt + aspectConfig.promptSuffix + stylePanel.buildStyleAndPaletteSuffix();
+        const fullPrompt = rewrite.prompt + aspectConfig.promptSuffix + stylePanel.buildStyleAndPaletteSuffix();
         const result = await window.api.vertex.generate({ prompt: fullPrompt, sampleCount: 1, aspectRatio: aspectConfig.apiRatio });
         if (!result.ok) { setStatus(statusEl, result.error, 'error'); return; }
         if (result.images.length === 0) { setStatus(statusEl, 'Aucune image renvoyee.', 'error'); return; }
@@ -322,7 +327,8 @@
         updateSizeLabel();
         updateExportButtonState();
         persistLastImage();
-        setStatus(statusEl, successLabel, 'success');
+        const totalCost = rewrite.cost + (result.cost || 0);
+        setStatus(statusEl, `${successLabel} (${formatCost(totalCost)} estime)`, 'success');
       } catch (err) {
         setStatus(statusEl, err.message || String(err), 'error');
       } finally {
@@ -374,11 +380,11 @@
     document.getElementById('btn-apply-edit').disabled = true;
 
     try {
-      const artistPrompt = await rewriteWithGameArtist(prompt);
+      const rewrite = await rewriteWithGameArtist(prompt);
       setStatus(statusEl, 'Edition en cours...', null);
       const { dataUrl: baseImage, apiWidth, apiHeight } = canvas.exportForApi(1024);
       const maskImage = canvas.exportMaskForApi(apiWidth, apiHeight);
-      const fullPrompt = artistPrompt + genStylePanel.buildStyleAndPaletteSuffix();
+      const fullPrompt = rewrite.prompt + genStylePanel.buildStyleAndPaletteSuffix();
 
       const result = await window.api.vertex.edit({
         prompt: fullPrompt,
@@ -390,7 +396,8 @@
       if (!result.ok) { setStatus(statusEl, result.error, 'error'); return; }
       if (result.images.length === 0) { setStatus(statusEl, 'Aucune image renvoyee.', 'error'); return; }
 
-      setStatus(statusEl, `${result.images.length} variante(s). Cliquez pour appliquer sur la zone masquee.`, 'success');
+      const totalCost = rewrite.cost + (result.cost || 0);
+      setStatus(statusEl, `${result.images.length} variante(s) (${formatCost(totalCost)} estime). Cliquez pour appliquer sur la zone masquee.`, 'success');
 
       for (const rawDataUrl of result.images) {
         const dataUrl = await applyStylePostProcessing(rawDataUrl, genStylePanel);

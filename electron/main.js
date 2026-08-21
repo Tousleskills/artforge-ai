@@ -40,8 +40,8 @@ app.on('activate', () => {
 ipcMain.handle('vertex:rewritePrompt', async (_evt, { prompt }) => {
   const settings = loadSettings();
   try {
-    const rewritten = await rewritePromptAsGameArtist(settings, prompt);
-    return { ok: true, prompt: rewritten };
+    const result = await rewritePromptAsGameArtist(settings, prompt);
+    return { ok: true, prompt: result.prompt, cost: result.cost };
   } catch (err) {
     return { ok: false, prompt, error: err.message || String(err) };
   }
@@ -50,8 +50,8 @@ ipcMain.handle('vertex:rewritePrompt', async (_evt, { prompt }) => {
 ipcMain.handle('vertex:rewriteConceptPrompt', async (_evt, { prompt }) => {
   const settings = loadSettings();
   try {
-    const rewritten = await rewritePromptAsConceptArtist(settings, prompt);
-    return { ok: true, prompt: rewritten };
+    const result = await rewritePromptAsConceptArtist(settings, prompt);
+    return { ok: true, prompt: result.prompt, cost: result.cost };
   } catch (err) {
     return { ok: false, prompt, error: err.message || String(err) };
   }
@@ -60,8 +60,8 @@ ipcMain.handle('vertex:rewriteConceptPrompt', async (_evt, { prompt }) => {
 ipcMain.handle('vertex:generate', async (_evt, params) => {
   const settings = loadSettings();
   try {
-    const images = await generateImages(settings, params);
-    return { ok: true, images };
+    const result = await generateImages(settings, params);
+    return { ok: true, images: result.images, cost: result.cost };
   } catch (err) {
     return { ok: false, error: err.message || String(err) };
   }
@@ -70,8 +70,8 @@ ipcMain.handle('vertex:generate', async (_evt, params) => {
 ipcMain.handle('vertex:edit', async (_evt, params) => {
   const settings = loadSettings();
   try {
-    const images = await editImage(settings, params);
-    return { ok: true, images };
+    const result = await editImage(settings, params);
+    return { ok: true, images: result.images, cost: result.cost };
   } catch (err) {
     return { ok: false, error: err.message || String(err) };
   }

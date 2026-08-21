@@ -60,8 +60,8 @@
       async rewritePrompt(prompt) {
         try {
           const settings = await getSettings();
-          const rewritten = await window.GeminiClient.rewritePromptAsGameArtist(settings, prompt);
-          return { ok: true, prompt: rewritten };
+          const result = await window.GeminiClient.rewritePromptAsGameArtist(settings, prompt);
+          return { ok: true, prompt: result.prompt, cost: result.cost };
         } catch (err) {
           return { ok: false, prompt, error: err.message || String(err) };
         }
@@ -69,8 +69,8 @@
       async rewriteConceptPrompt(prompt) {
         try {
           const settings = await getSettings();
-          const rewritten = await window.GeminiClient.rewritePromptAsConceptArtist(settings, prompt);
-          return { ok: true, prompt: rewritten };
+          const result = await window.GeminiClient.rewritePromptAsConceptArtist(settings, prompt);
+          return { ok: true, prompt: result.prompt, cost: result.cost };
         } catch (err) {
           return { ok: false, prompt, error: err.message || String(err) };
         }
@@ -78,8 +78,8 @@
       async generate(params) {
         try {
           const settings = await getSettings();
-          const images = await window.GeminiClient.generateImages(settings, params);
-          return { ok: true, images };
+          const result = await window.GeminiClient.generateImages(settings, params);
+          return { ok: true, images: result.images, cost: result.cost };
         } catch (err) {
           return { ok: false, error: err.message || String(err) };
         }
@@ -87,8 +87,8 @@
       async edit(params) {
         try {
           const settings = await getSettings();
-          const images = await window.GeminiClient.editImage(settings, params);
-          return { ok: true, images };
+          const result = await window.GeminiClient.editImage(settings, params);
+          return { ok: true, images: result.images, cost: result.cost };
         } catch (err) {
           return { ok: false, error: err.message || String(err) };
         }

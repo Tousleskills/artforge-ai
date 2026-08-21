@@ -12,6 +12,36 @@ function stripDataUrl(base64OrDataUrl) {
 
 const REQUEST_TIMEOUT_MS = 90000;
 
+// Tarifs Gemini 3 Pro Image ("Nano Banana Pro", modele par defaut de l'app),
+// verifies sur https://ai.google.dev/gemini-api/docs/pricing (aout 2026).
+// Le cout affiche dans l'app est donc une ESTIMATION basee sur ce modele et
+// cette grille : si generateModel/editModel est change pour un autre modele,
+// ou si Google modifie ses tarifs, l'estimation ne sera plus exacte.
+const PRICING = {
+  inputPerMillionTokens: 2.0,
+  outputTextPerMillionTokens: 12.0,
+  // L'app ne demande pas de taille d'image explicite (pas de imageConfig.imageSize),
+  // on suppose donc le palier 1K/2K plutot que 4K.
+  outputImage: 0.134,
+};
+
+// Cout d'un appel texte seul (reecriture de prompt) : entree + sortie texte.
+function estimateTextCallCost(usageMetadata) {
+  if (!usageMetadata) return 0;
+  const inputCost = ((usageMetadata.promptTokenCount || 0) / 1e6) * PRICING.inputPerMillionTokens;
+  const outputCost = ((usageMetadata.candidatesTokenCount || 0) / 1e6) * PRICING.outputTextPerMillionTokens;
+  return inputCost + outputCost;
+}
+
+// Cout d'un appel de generation/edition d'image : entree texte + N images en
+// sortie au tarif forfaitaire par image (pas de double-comptage avec le token
+// count de sortie, qui melange texte et image de facon peu fiable a interpreter).
+function estimateImageCallCost(usageMetadata, imageCount) {
+  const inputCost = ((usageMetadata && usageMetadata.promptTokenCount || 0) / 1e6) * PRICING.inputPerMillionTokens;
+  const imageCost = imageCount * PRICING.outputImage;
+  return inputCost + imageCost;
+}
+
 async function postGenerateContent(settings, model, body) {
   assertConfigured(settings);
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
@@ -73,7 +103,7 @@ async function callGenerateContent(settings, model, body) {
       }
     }
   }
-  return images;
+  return { images, cost: estimateImageCallCost(data.usageMetadata, images.length) };
 }
 
 // Brief de direction artistique du projet en cours (extrait du GDD). A adapter/remplacer
@@ -94,7 +124,7 @@ async function rewritePromptAsGameArtist(settings, userPrompt) {
   if (!textPart) {
     throw new Error("Le modele n'a pas renvoye de texte pour la reecriture du prompt.");
   }
-  return textPart.text.trim();
+  return { prompt: textPart.text.trim(), cost: estimateTextCallCost(data.usageMetadata) };
 }
 
 const CONCEPT_ART_INSTRUCTION = `Tu es un concept artist professionnel specialise en direction artistique pour des jeux video Unity.\n\n${PROJECT_CONTEXT}\n\nOn va te donner une idee a explorer pour ce jeu. Reecris-la en un prompt de generation d'image detaille et precis, oriente concept art d'exploration (ambiance, composition, materiaux, eclairage), en respectant strictement le contexte et le style du projet decrits ci-dessus. Quel que soit le sujet (personnage, creature, objet, batiment, environnement...), precise explicitement dans le prompt qu'il doit etre represente seul, isole, sur un fond neutre ou uni, sans scene, decor ni arriere-plan illustre autour. Si le sujet est un personnage ou une creature, precise en plus qu'il doit etre montre en pied (de la tete aux pieds, entierement visible dans le cadre). Precise egalement que l'image ne doit contenir aucune annotation, texte, fleche, legende, interface, logo/watermark ni palette de couleurs (aucun nuancier ni vignette de teintes affiche a cote) : uniquement l'illustration du sujet lui-meme. Conserve l'intention originale de la description. Reponds uniquement avec le prompt reecrit, en une seule fois, sans introduction, explication ni guillemets.`;
@@ -109,7 +139,7 @@ async function rewritePromptAsConceptArtist(settings, userPrompt) {
   if (!textPart) {
     throw new Error("Le modele n'a pas renvoye de texte pour la reecriture du prompt.");
   }
-  return textPart.text.trim();
+  return { prompt: textPart.text.trim(), cost: estimateTextCallCost(data.usageMetadata) };
 }
 
 async function generateImages(settings, params) {
