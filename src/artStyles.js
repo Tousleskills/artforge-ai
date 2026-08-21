@@ -31,9 +31,9 @@ window.ART_STYLES = {
       suffix: ' Style low poly, formes geometriques simplifiees et facettees, aplats de couleur nets, esthetique stylisee typique du rendu 3D low poly.',
     },
     {
-      id: '3d-cartoon',
-      label: '3D Dessin Anime',
-      suffix: " Style 3D stylise type dessin anime/cartoon (rendu proche d'une production d'animation 3D), formes rondes et exagerees, couleurs saturees, eclairage doux et chaleureux.",
+      id: '3d-painterly',
+      label: '3D Painterly',
+      suffix: " Style 3D Painterly a la Disney : rendu 3D stylise dont les textures et l'eclairage imitent une peinture traditionnelle (coups de pinceau visibles sur les surfaces, degrades peints a la main plutot que des textures photorealistes), formes chaleureuses et expressives, palette riche et picturale.",
       default: true,
     },
   ],
