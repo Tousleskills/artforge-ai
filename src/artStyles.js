@@ -24,7 +24,6 @@ window.ART_STYLES = {
       id: 'digital-painting',
       label: 'Digital Painting',
       suffix: ' Style digital painting, peinture numerique detaillee, coups de pinceau visibles, rendu lumineux et texture riche, illustration de concept art professionnelle.',
-      default: true,
     },
     {
       id: 'low-poly',
@@ -35,6 +34,7 @@ window.ART_STYLES = {
       id: '3d-cartoon',
       label: '3D Dessin Anime',
       suffix: " Style 3D stylise type dessin anime/cartoon (rendu proche d'une production d'animation 3D), formes rondes et exagerees, couleurs saturees, eclairage doux et chaleureux.",
+      default: true,
     },
   ],
 };

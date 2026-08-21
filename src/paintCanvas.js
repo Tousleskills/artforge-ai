@@ -314,17 +314,31 @@ class PaintCanvas {
 
   // ---------- Chargement d'images ----------
 
+  // Le canevas adopte les dimensions natives de l'image chargee (au lieu de la
+  // faire tenir avec des bandes vides dans un canevas de taille fixe), pour que
+  // son format suive celui de chaque image generee.
   loadSingleImage(img) {
     this.pushUndoSnapshot();
-    const ctx = this.imageCtx;
-    ctx.clearRect(0, 0, this.width, this.height);
-    const scale = Math.min(this.width / img.width, this.height / img.height);
-    const dw = img.width * scale;
-    const dh = img.height * scale;
-    const dx = (this.width - dw) / 2;
-    const dy = (this.height - dh) / 2;
-    ctx.drawImage(img, dx, dy, dw, dh);
+
+    this.width = img.width;
+    this.height = img.height;
+
+    this.imageCanvas = document.createElement('canvas');
+    this.imageCanvas.width = this.width;
+    this.imageCanvas.height = this.height;
+    this.imageCtx = this.imageCanvas.getContext('2d');
+    this.imageCtx.drawImage(img, 0, 0, this.width, this.height);
+
+    this.maskCanvasNative = document.createElement('canvas');
+    this.maskCanvasNative.width = this.width;
+    this.maskCanvasNative.height = this.height;
+    this.maskCtxNative = this.maskCanvasNative.getContext('2d');
+    this._maskHasContent = false;
+
+    this._fitZoom();
+    this._resizeCanvases();
     this.render();
+    this.renderMaskOverlay();
   }
 
   hasContent() {
