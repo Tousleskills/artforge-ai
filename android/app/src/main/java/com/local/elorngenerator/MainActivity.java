@@ -1,4 +1,4 @@
-package com.local.artforgeai;
+package com.local.elorngenerator;
 
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;

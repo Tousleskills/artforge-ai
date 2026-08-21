@@ -23,7 +23,7 @@
     "electron-builder": "^25.1.8"
   },
   "build": {
-    "appId": "com.local.artforge-ai",
+    "appId": "com.local.elorngenerator",
     "productName": "Elorn Generator",
     "win": {
       "target": "nsis"

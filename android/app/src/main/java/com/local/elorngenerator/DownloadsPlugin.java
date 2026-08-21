@@ -1,4 +1,4 @@
-package com.local.artforgeai;
+package com.local.elorngenerator;
 
 import android.Manifest;
 import android.content.ContentValues;
