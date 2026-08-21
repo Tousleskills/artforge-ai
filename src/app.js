@@ -240,12 +240,12 @@
 
   // Cablage generique d'un bouton de generation (Generer, Concept) : reecriture du prompt,
   // appel de generation d'image, puis chargement du resultat sur le canvas.
-  function setupGenerateHandler({ buttonId, promptId, aspectSelectId, statusId, stylePanel, rewritePrompt, rewriteLabel, successLabel }) {
+  function setupGenerateHandler({ buttonId, promptId, getAspectConfig: getAspect, statusId, stylePanel, rewritePrompt, rewriteLabel, successLabel }) {
     const btn = document.getElementById(buttonId);
     btn.addEventListener('click', async () => {
       const statusEl = document.getElementById(statusId);
       const prompt = document.getElementById(promptId).value.trim();
-      const aspectConfig = getAspectConfig(aspectSelectId);
+      const aspectConfig = getAspect();
 
       if (!prompt) { setStatus(statusEl, 'Veuillez saisir un prompt.', 'error'); return; }
 
@@ -278,7 +278,7 @@
   setupGenerateHandler({
     buttonId: 'btn-generate',
     promptId: 'gen-prompt',
-    aspectSelectId: 'gen-aspect',
+    getAspectConfig: () => getAspectConfig('gen-aspect'),
     statusId: 'gen-status',
     stylePanel: genStylePanel,
     rewritePrompt: rewriteWithGameArtist,
@@ -286,10 +286,11 @@
     successLabel: 'Image generee.',
   });
 
+  // Pas de selecteur de format pour les concepts : ratio libre par defaut, sans contrainte de composition.
   setupGenerateHandler({
     buttonId: 'btn-generate-concept',
     promptId: 'concept-prompt',
-    aspectSelectId: 'concept-aspect',
+    getAspectConfig: () => ({ apiRatio: '4:3', promptSuffix: '' }),
     statusId: 'concept-status',
     stylePanel: conceptStylePanel,
     rewritePrompt: rewriteWithConceptArtist,
