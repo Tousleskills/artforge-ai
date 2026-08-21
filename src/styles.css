@@ -220,7 +220,13 @@ input[type="range"] {
   left: 0;
 }
 #checker-canvas { pointer-events: none; }
-#view-canvas { cursor: none; }
+/* Le curseur natif n'est masque qu'en mode masque, ou un curseur circulaire est
+   dessine a la place sur #cursor-canvas. Hors de ce mode le canevas est une
+   simple visionneuse : curseur normal, et loupe des qu'une image est affichee
+   (un clic l'ouvre en plein ecran). */
+#view-canvas { cursor: default; }
+#view-canvas.has-content { cursor: zoom-in; }
+#view-canvas.mask-mode { cursor: none; }
 #mask-canvas { pointer-events: none; }
 #cursor-canvas { pointer-events: none; }
 
@@ -270,6 +276,28 @@ input[type="range"] {
 }
 .toast.error { border-color: var(--danger); color: var(--danger); }
 .toast.hidden { display: none; }
+
+#fullscreen-viewer {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  padding-top: calc(24px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  z-index: 300;
+  cursor: zoom-out;
+}
+#fullscreen-image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  /* Meme damier que le canevas, pour lire les zones transparentes. */
+  background: repeating-conic-gradient(#2a2b2e 0% 25%, #232427 0% 50%) 50% / 12px 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+}
 
 .modal {
   position: fixed;

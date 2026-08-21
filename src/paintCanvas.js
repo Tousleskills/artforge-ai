@@ -249,7 +249,7 @@ class PaintCanvas {
 
   setMaskMode(active) {
     this.maskMode = active;
-    this.viewCanvasEl.style.cursor = active ? 'none' : 'default';
+    this.viewCanvasEl.classList.toggle('mask-mode', active);
     if (!active) this.renderCursor(null, null);
   }
 

@@ -39,8 +39,13 @@
     document.getElementById('zoom-label').textContent = `${Math.round(canvas.zoom * 100)}%`;
   }
 
-  function updateExportButtonState() {
-    document.getElementById('btn-export-png').disabled = !canvas.hasContent();
+  // Etat de l'UI qui depend de la presence d'une image sur le canevas :
+  // bouton de telechargement, et curseur "loupe" indiquant qu'un clic ouvre
+  // l'image en plein ecran.
+  function updateContentDependentUi() {
+    const hasContent = canvas.hasContent();
+    document.getElementById('btn-export-png').disabled = !hasContent;
+    document.getElementById('view-canvas').classList.toggle('has-content', hasContent);
   }
 
   // Slot ('generate' ou 'concept') dont provient l'image actuellement sur le
@@ -261,8 +266,8 @@
 
   window.addEventListener('keydown', (e) => {
     if (!e.ctrlKey) return;
-    if (e.key === 'z') { canvas.undo(); updateSizeLabel(); updateExportButtonState(); e.preventDefault(); }
-    if (e.key === 'y') { canvas.redo(); updateSizeLabel(); updateExportButtonState(); e.preventDefault(); }
+    if (e.key === 'z') { canvas.undo(); updateSizeLabel(); updateContentDependentUi(); e.preventDefault(); }
+    if (e.key === 'y') { canvas.redo(); updateSizeLabel(); updateContentDependentUi(); e.preventDefault(); }
   });
 
   // ---------- Onglets IA ----------
@@ -293,7 +298,7 @@
         canvas.newCanvas(1024, 1024, 'transparent');
       }
       updateSizeLabel();
-      updateExportButtonState();
+      updateContentDependentUi();
     } catch {
       // Pas grave si le chargement echoue : le canevas garde son etat actuel.
     }
@@ -331,7 +336,7 @@
         const loaded = await ImageUtils.loadImageFromDataUrl(dataUrl);
         canvas.loadSingleImage(loaded);
         updateSizeLabel();
-        updateExportButtonState();
+        updateContentDependentUi();
         persistLastImage();
         const totalCost = rewrite.cost + (result.cost || 0);
         const chosenFormat = rewrite.aspectRatio ? `format ${rewrite.aspectRatio}, ` : '';
@@ -419,7 +424,7 @@
             const loaded = await ImageUtils.loadImageFromDataUrl(dataUrl);
             canvas.mergeMaskedResult(loaded);
             deactivateMaskTool();
-            updateExportButtonState();
+            updateContentDependentUi();
             persistLastImage();
             toast('Edition appliquee a la zone masquee.');
           } catch (err) {
@@ -470,6 +475,35 @@
     }
   });
 
+  // ---------- Plein ecran ----------
+
+  const fullscreenViewer = document.getElementById('fullscreen-viewer');
+  const fullscreenImage = document.getElementById('fullscreen-image');
+
+  function isFullscreenOpen() {
+    return !fullscreenViewer.classList.contains('hidden');
+  }
+
+  function closeFullscreenImage() {
+    fullscreenViewer.classList.add('hidden');
+    // Libere la copie pleine resolution plutot que de la garder en memoire.
+    fullscreenImage.removeAttribute('src');
+  }
+
+  // En mode masque, un clic sert a peindre : on n'ouvre le plein ecran que
+  // hors de ce mode, et seulement s'il y a une image a montrer.
+  document.getElementById('view-canvas').addEventListener('click', () => {
+    if (maskActive || !canvas.hasContent()) return;
+    fullscreenImage.src = canvas.exportFlattenedPNG();
+    fullscreenViewer.classList.remove('hidden');
+  });
+
+  fullscreenViewer.addEventListener('click', closeFullscreenImage);
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && isFullscreenOpen()) closeFullscreenImage();
+  });
+
   // ---------- Telechargement ----------
 
   document.getElementById('btn-export-png').addEventListener('click', async () => {
@@ -494,7 +528,7 @@
       const loaded = await ImageUtils.loadImageFromDataUrl(result.dataUrl);
       canvas.loadSingleImage(loaded);
       updateSizeLabel();
-      updateExportButtonState();
+      updateContentDependentUi();
     } catch {
       // Pas grave si la restauration echoue : on demarre juste avec un canvas vide.
     }
@@ -548,7 +582,7 @@
 
   updateSizeLabel();
   updateZoomLabel();
-  updateExportButtonState();
+  updateContentDependentUi();
   restoreUiSettings();
   restoreLastImage();
 })();
