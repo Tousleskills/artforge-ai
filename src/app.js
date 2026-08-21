@@ -62,12 +62,22 @@
   }
 
   // Cree un panneau Style + Palette independant (un par onglet de generation : Generer, Concept).
-  // styleTexts associe chaque valeur du select Style au texte ajoute au prompt.
-  function createStylePanel({ styleSelectId, paletteSelectId, palettePreviewId, styleTexts }) {
+  // styles vient de window.ART_STYLES (voir artStyles.js) : {id, label, suffix, default}.
+  function createStylePanel({ styleSelectId, paletteSelectId, palettePreviewId, styles }) {
     const styleSelect = document.getElementById(styleSelectId);
     const paletteSelect = document.getElementById(paletteSelectId);
     const previewEl = document.getElementById(palettePreviewId);
     let paletteExpanded = false;
+
+    const styleTexts = {};
+    for (const style of styles) {
+      const opt = document.createElement('option');
+      opt.value = style.id;
+      opt.textContent = style.label;
+      if (style.default) opt.selected = true;
+      styleSelect.appendChild(opt);
+      styleTexts[style.id] = style.suffix;
+    }
 
     for (const id of Object.keys(window.PALETTES)) {
       const opt = document.createElement('option');
@@ -150,20 +160,14 @@
     styleSelectId: 'gen-style',
     paletteSelectId: 'palette-select',
     palettePreviewId: 'palette-preview',
-    styleTexts: {
-      'pixel-art': ' Style pixel art retro, formes simples, contours nets, sans degrades lisses.',
-      'hand-painting': ' Style peinture numerique a la main, coups de pinceau visibles, rendu artistique et texture.',
-    },
+    styles: window.ART_STYLES.generate,
   });
 
   const conceptStylePanel = createStylePanel({
     styleSelectId: 'concept-style',
     paletteSelectId: 'concept-palette-select',
     palettePreviewId: 'concept-palette-preview',
-    styleTexts: {
-      'game-concept': ' Style concept art de jeu video, peinture numerique exploratoire, composition et ambiance lisibles, rendu expressif type illustration de pre-production.',
-      '3d-concept': ' Style concept pense pour la modelisation 3D : formes et volumes clarifies, silhouette lisible, eclairage studio neutre, plusieurs vues ou angles suggeres, references precises de materiaux et de proportions pour un modeleur.',
-    },
+    styles: window.ART_STYLES.concept,
   });
 
   async function applyStylePostProcessing(dataUrl, stylePanel) {
