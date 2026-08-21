@@ -53,6 +53,15 @@
           return { ok: false, prompt, error: err.message || String(err) };
         }
       },
+      async rewriteConceptPrompt(prompt) {
+        try {
+          const settings = await getSettings();
+          const rewritten = await window.GeminiClient.rewritePromptAsConceptArtist(settings, prompt);
+          return { ok: true, prompt: rewritten };
+        } catch (err) {
+          return { ok: false, prompt, error: err.message || String(err) };
+        }
+      },
       async generate(params) {
         try {
           const settings = await getSettings();

@@ -97,6 +97,21 @@ async function rewritePromptAsGameArtist(settings, userPrompt) {
   return textPart.text.trim();
 }
 
+const CONCEPT_ART_INSTRUCTION = `Tu es un concept artist professionnel specialise en direction artistique pour des jeux video Unity.\n\n${PROJECT_CONTEXT}\n\nOn va te donner une idee a explorer pour ce jeu. Reecris-la en un prompt de generation d'image detaille et precis, oriente concept art d'exploration (ambiance, composition, materiaux, eclairage), en respectant strictement le contexte et le style du projet decrits ci-dessus. Contrairement a un sprite final isole, un concept art peut montrer une scene, un decor ou plusieurs elements ensemble, avec un rendu exploratoire de type etude visuelle. Conserve l'intention originale de la description. Reponds uniquement avec le prompt reecrit, en une seule fois, sans introduction, explication ni guillemets.`;
+
+async function rewritePromptAsConceptArtist(settings, userPrompt) {
+  const data = await postGenerateContent(settings, settings.generateModel, {
+    contents: [{ role: 'user', parts: [{ text: `${CONCEPT_ART_INSTRUCTION}\n\nDescription a reecrire : "${userPrompt}"` }] }],
+  });
+
+  const parts = data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+  const textPart = Array.isArray(parts) ? parts.find((p) => typeof p.text === 'string' && p.text.trim()) : null;
+  if (!textPart) {
+    throw new Error("Le modele n'a pas renvoye de texte pour la reecriture du prompt.");
+  }
+  return textPart.text.trim();
+}
+
 async function generateImages(settings, params) {
   assertConfigured(settings);
   const { prompt, sampleCount = 1, aspectRatio = '1:1' } = params;
@@ -150,7 +165,7 @@ async function editImage(settings, params) {
   return callGenerateContent(settings, settings.editModel, body);
 }
 
-const GeminiClient = { generateImages, editImage, rewritePromptAsGameArtist };
+const GeminiClient = { generateImages, editImage, rewritePromptAsGameArtist, rewritePromptAsConceptArtist };
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = GeminiClient;
 } else {

@@ -43,16 +43,7 @@
 
   // ---------- Style et palette ----------
 
-  const paletteSelect = document.getElementById('palette-select');
-  for (const id of Object.keys(window.PALETTES)) {
-    const opt = document.createElement('option');
-    opt.value = id;
-    opt.textContent = window.PALETTES[id].label;
-    paletteSelect.appendChild(opt);
-  }
-
   const PALETTE_COLS = 6;
-  let paletteExpanded = false;
 
   function makePaletteSwatch(color) {
     const sw = document.createElement('div');
@@ -70,72 +61,98 @@
     return sw;
   }
 
-  function renderPalettePreview() {
-    const container = document.getElementById('palette-preview');
-    container.innerHTML = '';
-    const palette = getSelectedPalette();
-    if (!palette) return;
+  // Cree un panneau Style + Palette independant (un par onglet de generation : Generer, Concept).
+  function createStylePanel({ styleSelectId, paletteSelectId, palettePreviewId }) {
+    const styleSelect = document.getElementById(styleSelectId);
+    const paletteSelect = document.getElementById(paletteSelectId);
+    const previewEl = document.getElementById(palettePreviewId);
+    let paletteExpanded = false;
 
-    const fitsOnTwoRows = palette.colors.length <= PALETTE_COLS * 2;
-    const showAll = paletteExpanded || fitsOnTwoRows;
-
-    if (showAll) {
-      const grid = document.createElement('div');
-      grid.className = 'palette-grid';
-      palette.colors.forEach((c) => grid.appendChild(makePaletteSwatch(c)));
-      container.appendChild(grid);
-    } else {
-      const row1 = document.createElement('div');
-      row1.className = 'palette-grid';
-      palette.colors.slice(0, PALETTE_COLS).forEach((c) => row1.appendChild(makePaletteSwatch(c)));
-      container.appendChild(row1);
-
-      const row2 = document.createElement('div');
-      row2.className = 'palette-grid palette-grid-fade';
-      palette.colors.slice(PALETTE_COLS, PALETTE_COLS * 2).forEach((c) => row2.appendChild(makePaletteSwatch(c)));
-      container.appendChild(row2);
+    for (const id of Object.keys(window.PALETTES)) {
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = window.PALETTES[id].label;
+      paletteSelect.appendChild(opt);
     }
 
-    if (!fitsOnTwoRows) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'palette-toggle-btn';
-      btn.textContent = paletteExpanded ? 'Reduire' : '+ Voir toute la palette';
-      btn.addEventListener('click', () => {
-        paletteExpanded = !paletteExpanded;
-        renderPalettePreview();
-      });
-      container.appendChild(btn);
+    function getSelectedPalette() {
+      const id = paletteSelect.value;
+      return id === 'none' ? null : window.PALETTES[id];
     }
-  }
-  paletteSelect.addEventListener('change', () => {
-    paletteExpanded = false;
-    renderPalettePreview();
-  });
 
-  function getSelectedStyle() {
-    return document.getElementById('gen-style').value;
+    function renderPreview() {
+      previewEl.innerHTML = '';
+      const palette = getSelectedPalette();
+      if (!palette) return;
+
+      const fitsOnTwoRows = palette.colors.length <= PALETTE_COLS * 2;
+      const showAll = paletteExpanded || fitsOnTwoRows;
+
+      if (showAll) {
+        const grid = document.createElement('div');
+        grid.className = 'palette-grid';
+        palette.colors.forEach((c) => grid.appendChild(makePaletteSwatch(c)));
+        previewEl.appendChild(grid);
+      } else {
+        const row1 = document.createElement('div');
+        row1.className = 'palette-grid';
+        palette.colors.slice(0, PALETTE_COLS).forEach((c) => row1.appendChild(makePaletteSwatch(c)));
+        previewEl.appendChild(row1);
+
+        const row2 = document.createElement('div');
+        row2.className = 'palette-grid palette-grid-fade';
+        palette.colors.slice(PALETTE_COLS, PALETTE_COLS * 2).forEach((c) => row2.appendChild(makePaletteSwatch(c)));
+        previewEl.appendChild(row2);
+      }
+
+      if (!fitsOnTwoRows) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'palette-toggle-btn';
+        btn.textContent = paletteExpanded ? 'Reduire' : '+ Voir toute la palette';
+        btn.addEventListener('click', () => {
+          paletteExpanded = !paletteExpanded;
+          renderPreview();
+        });
+        previewEl.appendChild(btn);
+      }
+    }
+
+    paletteSelect.addEventListener('change', () => {
+      paletteExpanded = false;
+      renderPreview();
+    });
+
+    function getSelectedStyle() {
+      return styleSelect.value;
+    }
+
+    function buildStyleAndPaletteSuffix() {
+      const style = getSelectedStyle();
+      const styleText = style === 'pixel-art'
+        ? ' Style pixel art retro, formes simples, contours nets, sans degrades lisses.'
+        : ' Style peinture numerique a la main, coups de pinceau visibles, rendu artistique et texture.';
+      const palette = getSelectedPalette();
+      const paletteText = palette
+        ? ` Utilise uniquement cette palette de couleurs : ${palette.colors.map((c) => `${c.name} (${c.hex})`).join(', ')}.`
+        : '';
+      return styleText + paletteText;
+    }
+
+    return {
+      getSelectedStyle,
+      getSelectedPalette,
+      buildStyleAndPaletteSuffix,
+      renderPreview,
+      setPaletteValue: (v) => { paletteSelect.value = v; },
+    };
   }
 
-  function getSelectedPalette() {
-    const id = paletteSelect.value;
-    return id === 'none' ? null : window.PALETTES[id];
-  }
+  const genStylePanel = createStylePanel({ styleSelectId: 'gen-style', paletteSelectId: 'palette-select', palettePreviewId: 'palette-preview' });
+  const conceptStylePanel = createStylePanel({ styleSelectId: 'concept-style', paletteSelectId: 'concept-palette-select', palettePreviewId: 'concept-palette-preview' });
 
-  function buildStyleAndPaletteSuffix() {
-    const style = getSelectedStyle();
-    const styleText = style === 'pixel-art'
-      ? ' Style pixel art retro, formes simples, contours nets, sans degrades lisses.'
-      : ' Style peinture numerique a la main, coups de pinceau visibles, rendu artistique et texture.';
-    const palette = getSelectedPalette();
-    const paletteText = palette
-      ? ` Utilise uniquement cette palette de couleurs : ${palette.colors.map((c) => `${c.name} (${c.hex})`).join(', ')}.`
-      : '';
-    return styleText + paletteText;
-  }
-
-  async function applyStylePostProcessing(dataUrl) {
-    if (getSelectedStyle() !== 'pixel-art') return dataUrl;
+  async function applyStylePostProcessing(dataUrl, stylePanel) {
+    if (stylePanel.getSelectedStyle() !== 'pixel-art') return dataUrl;
     return ImageUtils.pixelateForStyle(dataUrl, 64);
   }
 
@@ -144,6 +161,13 @@
   async function rewriteWithGameArtist(prompt) {
     if (!prompt) return prompt;
     const result = await window.api.vertex.rewritePrompt(prompt);
+    return result.ok ? result.prompt : prompt;
+  }
+
+  // Reecrit le prompt utilisateur avec un role de concept artist avant generation.
+  async function rewriteWithConceptArtist(prompt) {
+    if (!prompt) return prompt;
+    const result = await window.api.vertex.rewriteConceptPrompt(prompt);
     return result.ok ? result.prompt : prompt;
   }
 
@@ -156,8 +180,8 @@
     },
   };
 
-  function getAspectConfig() {
-    const value = document.getElementById('gen-aspect').value;
+  function getAspectConfig(selectId) {
+    const value = document.getElementById(selectId).value;
     return ASPECT_PRESETS[value] || { apiRatio: value, promptSuffix: '' };
   }
 
@@ -214,36 +238,63 @@
 
   // ---------- Generation IA ----------
 
-  document.getElementById('btn-generate').addEventListener('click', async () => {
-    const statusEl = document.getElementById('gen-status');
-    const prompt = document.getElementById('gen-prompt').value.trim();
-    const aspectConfig = getAspectConfig();
+  // Cablage generique d'un bouton de generation (Generer, Concept) : reecriture du prompt,
+  // appel de generation d'image, puis chargement du resultat sur le canvas.
+  function setupGenerateHandler({ buttonId, promptId, aspectSelectId, statusId, stylePanel, rewritePrompt, rewriteLabel, successLabel }) {
+    const btn = document.getElementById(buttonId);
+    btn.addEventListener('click', async () => {
+      const statusEl = document.getElementById(statusId);
+      const prompt = document.getElementById(promptId).value.trim();
+      const aspectConfig = getAspectConfig(aspectSelectId);
 
-    if (!prompt) { setStatus(statusEl, 'Veuillez saisir un prompt.', 'error'); return; }
+      if (!prompt) { setStatus(statusEl, 'Veuillez saisir un prompt.', 'error'); return; }
 
-    setStatus(statusEl, 'Reecriture du prompt (game artist)...', null);
-    document.getElementById('btn-generate').disabled = true;
+      setStatus(statusEl, rewriteLabel, null);
+      btn.disabled = true;
 
-    try {
-      const artistPrompt = await rewriteWithGameArtist(prompt);
-      setStatus(statusEl, 'Generation en cours...', null);
-      const fullPrompt = artistPrompt + aspectConfig.promptSuffix + buildStyleAndPaletteSuffix();
-      const result = await window.api.vertex.generate({ prompt: fullPrompt, sampleCount: 1, aspectRatio: aspectConfig.apiRatio });
-      if (!result.ok) { setStatus(statusEl, result.error, 'error'); return; }
-      if (result.images.length === 0) { setStatus(statusEl, 'Aucune image renvoyee.', 'error'); return; }
+      try {
+        const artistPrompt = await rewritePrompt(prompt);
+        setStatus(statusEl, 'Generation en cours...', null);
+        const fullPrompt = artistPrompt + aspectConfig.promptSuffix + stylePanel.buildStyleAndPaletteSuffix();
+        const result = await window.api.vertex.generate({ prompt: fullPrompt, sampleCount: 1, aspectRatio: aspectConfig.apiRatio });
+        if (!result.ok) { setStatus(statusEl, result.error, 'error'); return; }
+        if (result.images.length === 0) { setStatus(statusEl, 'Aucune image renvoyee.', 'error'); return; }
 
-      const dataUrl = await applyStylePostProcessing(result.images[0]);
-      const loaded = await ImageUtils.loadImageFromDataUrl(dataUrl);
-      canvas.loadSingleImage(loaded);
-      updateSizeLabel();
-      updateExportButtonState();
-      persistLastImage();
-      setStatus(statusEl, 'Image generee.', 'success');
-    } catch (err) {
-      setStatus(statusEl, err.message || String(err), 'error');
-    } finally {
-      document.getElementById('btn-generate').disabled = false;
-    }
+        const dataUrl = await applyStylePostProcessing(result.images[0], stylePanel);
+        const loaded = await ImageUtils.loadImageFromDataUrl(dataUrl);
+        canvas.loadSingleImage(loaded);
+        updateSizeLabel();
+        updateExportButtonState();
+        persistLastImage();
+        setStatus(statusEl, successLabel, 'success');
+      } catch (err) {
+        setStatus(statusEl, err.message || String(err), 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+
+  setupGenerateHandler({
+    buttonId: 'btn-generate',
+    promptId: 'gen-prompt',
+    aspectSelectId: 'gen-aspect',
+    statusId: 'gen-status',
+    stylePanel: genStylePanel,
+    rewritePrompt: rewriteWithGameArtist,
+    rewriteLabel: 'Reecriture du prompt (game artist)...',
+    successLabel: 'Image generee.',
+  });
+
+  setupGenerateHandler({
+    buttonId: 'btn-generate-concept',
+    promptId: 'concept-prompt',
+    aspectSelectId: 'concept-aspect',
+    statusId: 'concept-status',
+    stylePanel: conceptStylePanel,
+    rewritePrompt: rewriteWithConceptArtist,
+    rewriteLabel: 'Reecriture du prompt (concept artist)...',
+    successLabel: 'Concept genere.',
   });
 
   // ---------- Edition IA (inpainting) ----------
@@ -268,7 +319,7 @@
       setStatus(statusEl, 'Edition en cours...', null);
       const { dataUrl: baseImage, apiWidth, apiHeight } = canvas.exportForApi(1024);
       const maskImage = canvas.exportMaskForApi(apiWidth, apiHeight);
-      const fullPrompt = artistPrompt + buildStyleAndPaletteSuffix();
+      const fullPrompt = artistPrompt + genStylePanel.buildStyleAndPaletteSuffix();
 
       const result = await window.api.vertex.edit({
         prompt: fullPrompt,
@@ -283,7 +334,7 @@
       setStatus(statusEl, `${result.images.length} variante(s). Cliquez pour appliquer sur la zone masquee.`, 'success');
 
       for (const rawDataUrl of result.images) {
-        const dataUrl = await applyStylePostProcessing(rawDataUrl);
+        const dataUrl = await applyStylePostProcessing(rawDataUrl, genStylePanel);
         const thumb = document.createElement('div');
         thumb.className = 'result-thumb';
         const img = document.createElement('img');
@@ -375,7 +426,9 @@
   updateSizeLabel();
   updateZoomLabel();
   updateExportButtonState();
-  paletteSelect.value = 'automne';
-  renderPalettePreview();
+  genStylePanel.setPaletteValue('automne');
+  genStylePanel.renderPreview();
+  conceptStylePanel.setPaletteValue('automne');
+  conceptStylePanel.renderPreview();
   restoreLastImage();
 })();

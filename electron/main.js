@@ -2,7 +2,7 @@ const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { loadSettings, saveSettings, saveLastImage, loadLastImage } = require('./settingsStore');
-const { generateImages, editImage, rewritePromptAsGameArtist } = require('../src/shared/geminiClient');
+const { generateImages, editImage, rewritePromptAsGameArtist, rewritePromptAsConceptArtist } = require('../src/shared/geminiClient');
 
 let mainWindow;
 
@@ -41,6 +41,16 @@ ipcMain.handle('vertex:rewritePrompt', async (_evt, { prompt }) => {
   const settings = loadSettings();
   try {
     const rewritten = await rewritePromptAsGameArtist(settings, prompt);
+    return { ok: true, prompt: rewritten };
+  } catch (err) {
+    return { ok: false, prompt, error: err.message || String(err) };
+  }
+});
+
+ipcMain.handle('vertex:rewriteConceptPrompt', async (_evt, { prompt }) => {
+  const settings = loadSettings();
+  try {
+    const rewritten = await rewritePromptAsConceptArtist(settings, prompt);
     return { ok: true, prompt: rewritten };
   } catch (err) {
     return { ok: false, prompt, error: err.message || String(err) };
