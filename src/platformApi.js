@@ -98,11 +98,13 @@
     },
 
     image: {
-      async saveLast(dataUrl) {
+      // Un fichier distinct par onglet (generate / concept) : chacun garde sa
+      // propre derniere image plutot que de partager un seul slot.
+      async saveLast(slot, dataUrl) {
         const { Filesystem } = getPlugins();
         try {
           await Filesystem.writeFile({
-            path: 'last-image.png',
+            path: `last-image-${slot}.png`,
             data: stripDataUrl(dataUrl),
             directory: 'DATA',
           });
@@ -111,10 +113,10 @@
           return { ok: false, error: err.message || String(err) };
         }
       },
-      async loadLast() {
+      async loadLast(slot) {
         const { Filesystem } = getPlugins();
         try {
-          const { data } = await Filesystem.readFile({ path: 'last-image.png', directory: 'DATA' });
+          const { data } = await Filesystem.readFile({ path: `last-image-${slot}.png`, directory: 'DATA' });
           return { ok: true, dataUrl: `data:image/png;base64,${data}` };
         } catch {
           return { ok: true, dataUrl: null };

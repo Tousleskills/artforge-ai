@@ -35,10 +35,16 @@
     document.getElementById('btn-export-png').disabled = !canvas.hasContent();
   }
 
+  // Slot ('generate' ou 'concept') dont provient l'image actuellement sur le
+  // canevas : determine ou elle est persistee/restauree, pour que chaque
+  // onglet garde sa propre derniere image plutot que de partager un seul slot.
+  // Correspond a l'onglet actif par defaut au chargement de la page.
+  let activeImageSlot = 'concept';
+
   // Persiste le rendu courant pour le restaurer au prochain demarrage.
   // Non bloquant : un echec d'ecriture ne doit pas casser le flux de creation.
   function persistLastImage() {
-    window.api.image.saveLast(canvas.exportFlattenedPNG()).catch(() => {});
+    window.api.image.saveLast(activeImageSlot, canvas.exportFlattenedPNG()).catch(() => {});
   }
 
   // ---------- Style et palette ----------
@@ -252,14 +258,36 @@
       btn.classList.add('active');
       document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
       if (btn.dataset.tab !== 'edit') deactivateMaskTool();
+      if (btn.dataset.tab === 'generate' || btn.dataset.tab === 'concept') switchToImageSlot(btn.dataset.tab);
     });
   });
+
+  // Chaque onglet de generation garde sa propre derniere image : en changeant
+  // d'onglet, on recharge celle du nouvel onglet plutot que de laisser le
+  // canevas partage afficher le resultat de l'autre onglet.
+  async function switchToImageSlot(slot) {
+    if (slot === activeImageSlot) return;
+    activeImageSlot = slot;
+    try {
+      const result = await window.api.image.loadLast(slot);
+      if (result.ok && result.dataUrl) {
+        const loaded = await ImageUtils.loadImageFromDataUrl(result.dataUrl);
+        canvas.loadSingleImage(loaded);
+      } else {
+        canvas.newCanvas(1024, 1024, 'transparent');
+      }
+      updateSizeLabel();
+      updateExportButtonState();
+    } catch {
+      // Pas grave si le chargement echoue : le canevas garde son etat actuel.
+    }
+  }
 
   // ---------- Generation IA ----------
 
   // Cablage generique d'un bouton de generation (Generer, Concept) : reecriture du prompt,
   // appel de generation d'image, puis chargement du resultat sur le canvas.
-  function setupGenerateHandler({ buttonId, promptId, getAspectConfig: getAspect, statusId, stylePanel, rewritePrompt, rewriteLabel, successLabel }) {
+  function setupGenerateHandler({ buttonId, promptId, getAspectConfig: getAspect, statusId, stylePanel, rewritePrompt, rewriteLabel, successLabel, imageSlot }) {
     const btn = document.getElementById(buttonId);
     btn.addEventListener('click', async () => {
       const statusEl = document.getElementById(statusId);
@@ -270,6 +298,7 @@
 
       setStatus(statusEl, rewriteLabel, null);
       btn.disabled = true;
+      activeImageSlot = imageSlot;
 
       try {
         const artistPrompt = await rewritePrompt(prompt);
@@ -303,6 +332,7 @@
     rewritePrompt: rewriteWithGameArtist,
     rewriteLabel: 'Reecriture du prompt (game artist)...',
     successLabel: 'Image generee.',
+    imageSlot: 'generate',
   });
 
   // Pas de selecteur de format pour les concepts : ratio libre par defaut, sans contrainte de composition.
@@ -315,6 +345,7 @@
     rewritePrompt: rewriteWithConceptArtist,
     rewriteLabel: 'Reecriture du prompt (concept artist)...',
     successLabel: 'Concept genere.',
+    imageSlot: 'concept',
   });
 
   // ---------- Edition IA (inpainting) ----------
@@ -432,7 +463,7 @@
 
   async function restoreLastImage() {
     try {
-      const result = await window.api.image.loadLast();
+      const result = await window.api.image.loadLast(activeImageSlot);
       if (!result.ok || !result.dataUrl) return;
       const loaded = await ImageUtils.loadImageFromDataUrl(result.dataUrl);
       canvas.loadSingleImage(loaded);

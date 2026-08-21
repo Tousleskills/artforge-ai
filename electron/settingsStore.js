@@ -36,20 +36,22 @@ function saveSettings(settings) {
 
 // La derniere image generee vit a cote de settings.json, pour la meme
 // raison de portabilite, et etre restauree dans le canvas au demarrage.
-function getLastImagePath() {
+// Un fichier distinct par onglet (generate / concept) : chacun garde sa
+// propre derniere image plutot que de partager un seul slot.
+function getLastImagePath(slot) {
   const baseDir = app.isPackaged
     ? path.dirname(app.getPath('exe'))
     : path.join(__dirname, '..');
-  return path.join(baseDir, 'last-image.png');
+  return path.join(baseDir, `last-image-${slot}.png`);
 }
 
-function saveLastImage(dataUrl) {
+function saveLastImage(slot, dataUrl) {
   const base64 = String(dataUrl).replace(/^data:image\/png;base64,/, '');
-  fs.writeFileSync(getLastImagePath(), Buffer.from(base64, 'base64'));
+  fs.writeFileSync(getLastImagePath(slot), Buffer.from(base64, 'base64'));
 }
 
-function loadLastImage() {
-  const imagePath = getLastImagePath();
+function loadLastImage(slot) {
+  const imagePath = getLastImagePath(slot);
   if (!fs.existsSync(imagePath)) return null;
   try {
     const buffer = fs.readFileSync(imagePath);

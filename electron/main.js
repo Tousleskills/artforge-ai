@@ -93,18 +93,18 @@ ipcMain.handle('file:exportPng', async (_evt, { dataUrl, suggestedName }) => {
 
 // ---------- Derniere image (restauree au demarrage) ----------
 
-ipcMain.handle('image:saveLast', (_evt, { dataUrl }) => {
+ipcMain.handle('image:saveLast', (_evt, { slot, dataUrl }) => {
   try {
-    saveLastImage(dataUrl);
+    saveLastImage(slot, dataUrl);
     return { ok: true };
   } catch (err) {
     return { ok: false, error: err.message || String(err) };
   }
 });
 
-ipcMain.handle('image:loadLast', () => {
+ipcMain.handle('image:loadLast', (_evt, { slot }) => {
   try {
-    return { ok: true, dataUrl: loadLastImage() };
+    return { ok: true, dataUrl: loadLastImage(slot) };
   } catch (err) {
     return { ok: false, error: err.message || String(err) };
   }
