@@ -27,7 +27,7 @@
     ...(window.LOCAL_DEFAULTS || {}),
   };
 
-  const IMAGE_SLOTS = new Set(['generate', 'concept']);
+  const IMAGE_SLOTS = new Set(['generate', 'concept', 'concept-ref']);
 
   function getPlugins() {
     return (window.Capacitor && window.Capacitor.Plugins) || {};

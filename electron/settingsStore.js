@@ -53,7 +53,7 @@ function saveSettings(settings) {
 // non fiable a priori (l'IPC Electron ne doit jamais faire confiance aux
 // valeurs du renderer) - sans elle, un slot comme "../../../autre-fichier"
 // permettrait d'ecrire/lire un fichier arbitraire hors du dossier prevu.
-const LAST_IMAGE_SLOTS = new Set(['generate', 'concept']);
+const LAST_IMAGE_SLOTS = new Set(['generate', 'concept', 'concept-ref']);
 
 function getLastImagePath(slot) {
   if (!LAST_IMAGE_SLOTS.has(slot)) {

@@ -166,8 +166,10 @@
       return styleSelect.value;
     }
 
-    function buildStyleAndPaletteSuffix() {
-      const styleText = styleTexts[getSelectedStyle()] || '';
+    // skipStyle : une image de reference decrit deja le rendu, envoyer en plus
+    // le texte du Style enverrait deux consignes de rendu concurrentes.
+    function buildStyleAndPaletteSuffix({ skipStyle = false } = {}) {
+      const styleText = skipStyle ? '' : (styleTexts[getSelectedStyle()] || '');
       const palette = getSelectedPalette();
       const paletteText = palette
         ? ` Utilise uniquement cette palette de couleurs : ${palette.colors.map((c) => `${c.name} (${c.hex})`).join(', ')}.`
@@ -312,16 +314,64 @@
     }
   }
 
+  // ---------- Image de reference (onglet Concept) ----------
+
+  // Data URL deja reduite, prete a partir a l'API. Son rendu remplace le choix
+  // de Style : les deux decrivent la meme chose, les envoyer ensemble donnerait
+  // deux consignes concurrentes.
+  let conceptReferenceImage = null;
+
+  const conceptRefInput = document.getElementById('concept-ref-input');
+  const conceptRefPreview = document.getElementById('concept-ref-preview');
+  const conceptRefThumb = document.getElementById('concept-ref-thumb');
+
+  function updateConceptReferenceUi() {
+    const hasRef = !!conceptReferenceImage;
+    conceptRefPreview.classList.toggle('hidden', !hasRef);
+    document.getElementById('concept-style').disabled = hasRef;
+    if (hasRef) conceptRefThumb.src = conceptReferenceImage;
+    else conceptRefThumb.removeAttribute('src');
+  }
+
+  // Non bloquant : un echec d'ecriture ne doit pas casser l'UI.
+  function persistConceptReference() {
+    window.api.image.saveLast('concept-ref', conceptReferenceImage || '').catch(() => {});
+  }
+
+  document.getElementById('btn-concept-ref').addEventListener('click', () => conceptRefInput.click());
+
+  conceptRefInput.addEventListener('change', async () => {
+    const file = conceptRefInput.files && conceptRefInput.files[0];
+    // Reinitialise pour que re-choisir le meme fichier declenche bien "change".
+    conceptRefInput.value = '';
+    if (!file) return;
+    try {
+      const raw = await ImageUtils.readFileAsDataUrl(file);
+      conceptReferenceImage = await ImageUtils.downscaleToDataUrl(raw, 1024);
+      updateConceptReferenceUi();
+      persistConceptReference();
+    } catch {
+      toast('Impossible de lire cette image.', true);
+    }
+  });
+
+  document.getElementById('btn-concept-ref-clear').addEventListener('click', () => {
+    conceptReferenceImage = null;
+    updateConceptReferenceUi();
+    persistConceptReference();
+  });
+
   // ---------- Generation IA ----------
 
   // Cablage generique d'un bouton de generation (Generer, Concept) : reecriture du prompt,
   // appel de generation d'image, puis chargement du resultat sur le canvas.
-  function setupGenerateHandler({ buttonId, promptId, getAspectConfig: getAspect, statusId, stylePanel, rewritePrompt, rewriteLabel, successLabel, imageSlot }) {
+  function setupGenerateHandler({ buttonId, promptId, getAspectConfig: getAspect, statusId, stylePanel, rewritePrompt, rewriteLabel, successLabel, imageSlot, getReferenceImage }) {
     const btn = document.getElementById(buttonId);
     btn.addEventListener('click', async () => {
       const statusEl = document.getElementById(statusId);
       const prompt = document.getElementById(promptId).value.trim();
       const aspectConfig = getAspect();
+      const referenceImage = getReferenceImage ? getReferenceImage() : null;
 
       if (!prompt) { setStatus(statusEl, 'Veuillez saisir un prompt.', 'error'); return; }
 
@@ -332,11 +382,16 @@
       try {
         const rewrite = await rewritePrompt(prompt);
         setStatus(statusEl, 'Generation en cours...', null);
-        const fullPrompt = rewrite.prompt + aspectConfig.promptSuffix + stylePanel.buildStyleAndPaletteSuffix();
+        const styleSuffix = stylePanel.buildStyleAndPaletteSuffix({ skipStyle: !!referenceImage });
+        const fullPrompt = rewrite.prompt + aspectConfig.promptSuffix + styleSuffix;
         // Un format choisi par le modele (onglet Concept) prime sur le format
         // par defaut / le selecteur de l'onglet.
         const apiRatio = rewrite.aspectRatio || aspectConfig.apiRatio;
-        const result = await window.api.vertex.generate({ prompt: fullPrompt, aspectRatio: apiRatio });
+        const result = await window.api.vertex.generate({
+          prompt: fullPrompt,
+          aspectRatio: apiRatio,
+          referenceImageBase64: referenceImage || undefined,
+        });
         if (!result.ok) { setStatus(statusEl, result.error, 'error'); return; }
         if (result.images.length === 0) { setStatus(statusEl, 'Aucune image renvoyee.', 'error'); return; }
 
@@ -381,6 +436,7 @@
     rewriteLabel: 'Reecriture du prompt (concept artist)...',
     successLabel: 'Concept genere.',
     imageSlot: 'concept',
+    getReferenceImage: () => conceptReferenceImage,
   });
 
   // ---------- Edition IA (inpainting) ----------
@@ -601,7 +657,21 @@
     bindPersistedSelect('concept-palette-select', 'conceptPalette');
   }
 
+  // Une image de reference effacee est persistee comme fichier vide : on ne
+  // restaure que si le fichier contient vraiment des donnees.
+  async function restoreConceptReference() {
+    try {
+      const result = await window.api.image.loadLast('concept-ref');
+      const dataUrl = result.ok ? result.dataUrl : null;
+      if (dataUrl && dataUrl.length > 'data:image/png;base64,'.length) conceptReferenceImage = dataUrl;
+    } catch {
+      // Pas grave : on demarre simplement sans image de reference.
+    }
+    updateConceptReferenceUi();
+  }
+
   syncCanvasUi();
+  restoreConceptReference();
   restoreUiSettings();
   restoreLastImage();
 })();

@@ -161,15 +161,27 @@ async function rewritePromptAsConceptArtist(settings, userPrompt) {
   return { prompt, aspectRatio, cost: estimateTextCallCost(data.usageMetadata) };
 }
 
+// Consigne accompagnant une image de reference : sans elle, le modele reprend
+// aussi le sujet de la reference alors qu'on ne veut en garder que le rendu.
+const STYLE_REFERENCE_INSTRUCTION = "L'image jointe est une REFERENCE DE STYLE uniquement. Reproduis fidelement sa facture : technique de rendu, traitement des matieres et des textures, qualite et direction de l'eclairage, traitement des couleurs et des contrastes, niveau de detail et de stylisation. N'en reprends AUCUN element de contenu : ni son sujet, ni ses personnages, ni ses objets, ni son decor, ni sa composition. Le sujet a representer est exclusivement celui decrit ci-dessous.";
+
 async function generateImages(settings, params) {
   assertConfigured(settings);
-  const { prompt, aspectRatio = '1:1' } = params;
+  const { prompt, aspectRatio = '1:1', referenceImageBase64 } = params;
   if (!prompt || !prompt.trim()) {
     throw new Error('Le prompt de generation est vide.');
   }
 
+  const parts = referenceImageBase64
+    ? [
+        { text: STYLE_REFERENCE_INSTRUCTION },
+        { inlineData: { mimeType: 'image/png', data: stripDataUrl(referenceImageBase64) } },
+        { text: `Sujet a generer : ${prompt}` },
+      ]
+    : [{ text: prompt }];
+
   const body = {
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    contents: [{ role: 'user', parts }],
     // Pas de candidateCount : voir la note dans editImage().
     generationConfig: {
       responseModalities: ['TEXT', 'IMAGE'],

@@ -36,4 +36,32 @@ async function pixelateForStyle(dataUrl, gridSize = 64) {
   return big.toDataURL('image/png');
 }
 
-window.ImageUtils = { loadImageFromDataUrl, pixelateForStyle };
+// Reduit une image avant de l'envoyer a l'API : une photo de reference en
+// pleine resolution serait facturee en tokens d'entree sans rien apporter,
+// le style d'un rendu se lisant tres bien a cette taille.
+async function downscaleToDataUrl(dataUrl, maxDim = 1024) {
+  const img = await loadImageFromDataUrl(dataUrl);
+  const scale = Math.min(maxDim / img.width, maxDim / img.height, 1);
+  if (scale === 1) return dataUrl;
+
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(img.width * scale));
+  c.height = Math.max(1, Math.round(img.height * scale));
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/png');
+}
+
+// Lit un fichier choisi par l'utilisateur en data URL.
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+window.ImageUtils = { loadImageFromDataUrl, pixelateForStyle, downscaleToDataUrl, readFileAsDataUrl };
