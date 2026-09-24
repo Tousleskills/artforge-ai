@@ -3,7 +3,8 @@ dist/
 *.log
 .claude/
 settings.json
-last-image.png
+last-image*.png
+settings.json.tmp
 android/app/build/
 android/build/
 android/.gradle/
