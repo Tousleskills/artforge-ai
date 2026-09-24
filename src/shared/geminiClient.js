@@ -4,10 +4,14 @@ function assertConfigured(settings) {
   }
 }
 
-function stripDataUrl(base64OrDataUrl) {
-  if (!base64OrDataUrl) return base64OrDataUrl;
-  const match = /^data:image\/[a-zA-Z0-9.+-]+;base64,(.*)$/.exec(base64OrDataUrl);
-  return match ? match[1] : base64OrDataUrl;
+// Transforme une data URL (ou du base64 brut, suppose PNG) en partie inlineData
+// de l'API, en conservant le vrai type MIME : declarer "image/png" pour un JPEG
+// ou un WebP ferait decoder l'image avec le mauvais format.
+function toInlineData(base64OrDataUrl) {
+  const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.*)$/s.exec(base64OrDataUrl);
+  return match
+    ? { mimeType: match[1], data: match[2] }
+    : { mimeType: 'image/png', data: base64OrDataUrl };
 }
 
 const REQUEST_TIMEOUT_MS = 90000;
@@ -25,21 +29,30 @@ const PRICING = {
   outputImage: 0.134,
 };
 
-// Cout d'un appel texte seul (reecriture de prompt) : entree + sortie texte.
-function estimateTextCallCost(usageMetadata) {
+// Tokens de reflexion ("thinking") : factures au tarif de sortie texte mais
+// absents de candidatesTokenCount, donc a compter a part.
+function estimateInputAndThoughtsCost(usageMetadata) {
   if (!usageMetadata) return 0;
   const inputCost = ((usageMetadata.promptTokenCount || 0) / 1e6) * PRICING.inputPerMillionTokens;
-  const outputCost = ((usageMetadata.candidatesTokenCount || 0) / 1e6) * PRICING.outputTextPerMillionTokens;
-  return inputCost + outputCost;
+  const thoughtsCost = ((usageMetadata.thoughtsTokenCount || 0) / 1e6) * PRICING.outputTextPerMillionTokens;
+  return inputCost + thoughtsCost;
 }
 
-// Cout d'un appel de generation/edition d'image : entree texte + N images en
-// sortie au tarif forfaitaire par image (pas de double-comptage avec le token
-// count de sortie, qui melange texte et image de facon peu fiable a interpreter).
+// Cout d'un appel de reecriture de prompt : entree + reflexion + sortie texte.
+// Le modele d'image peut aussi y renvoyer une image non demandee (ses
+// modalites par defaut incluent l'image) : elle est facturee, donc comptee.
+function estimateTextCallCost(usageMetadata, imageCount = 0) {
+  if (!usageMetadata) return imageCount * PRICING.outputImage;
+  const outputCost = ((usageMetadata.candidatesTokenCount || 0) / 1e6) * PRICING.outputTextPerMillionTokens;
+  return estimateInputAndThoughtsCost(usageMetadata) + outputCost + imageCount * PRICING.outputImage;
+}
+
+// Cout d'un appel de generation/edition d'image : entree texte + reflexion +
+// N images en sortie au tarif forfaitaire par image (pas de double-comptage
+// avec le token count de sortie, qui melange texte et image de facon peu
+// fiable a interpreter).
 function estimateImageCallCost(usageMetadata, imageCount) {
-  const inputCost = ((usageMetadata && usageMetadata.promptTokenCount || 0) / 1e6) * PRICING.inputPerMillionTokens;
-  const imageCost = imageCount * PRICING.outputImage;
-  return inputCost + imageCost;
+  return estimateInputAndThoughtsCost(usageMetadata) + imageCount * PRICING.outputImage;
 }
 
 async function postGenerateContent(settings, model, body) {
@@ -48,7 +61,10 @@ async function postGenerateContent(settings, model, body) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
+  // La lecture du corps reste sous le timeout : une reponse image fait
+  // plusieurs Mo et son telechargement peut lui aussi rester bloque.
   let res;
+  let text;
   try {
     res = await fetch(url, {
       method: 'POST',
@@ -59,6 +75,7 @@ async function postGenerateContent(settings, model, body) {
       body: JSON.stringify(body),
       signal: controller.signal,
     });
+    text = await res.text();
   } catch (err) {
     if (err.name === 'AbortError') {
       throw new Error("Le serveur n'a pas repondu a temps (timeout). Reessayez.");
@@ -68,7 +85,6 @@ async function postGenerateContent(settings, model, body) {
     clearTimeout(timeout);
   }
 
-  const text = await res.text();
   let data;
   try {
     data = JSON.parse(text);
@@ -114,9 +130,11 @@ const PROJECT_CONTEXT = "Contexte du projet : \"Elorn\", jeu video Unity d'actio
 
 const GAME_ARTIST_INSTRUCTION = `Tu es un game artist professionnel specialise en creation de sprites de jeu video pour le moteur Unity.\n\n${PROJECT_CONTEXT}\n\nOn va te donner une description d'un sprite a generer pour ce jeu. Reecris-la en un prompt de generation d'image detaille et precis (sujet, pose, materiaux, eclairage), en respectant strictement le contexte et le style du projet decrits ci-dessus. Rappelle explicitement dans le prompt reecrit que le sujet doit etre seul et isole, sur un fond transparent ou uni sans aucun decor autour, pret a etre integre comme sprite Unity. Conserve l'intention originale de la description. Reponds uniquement avec le prompt reecrit, en une seule fois, sans introduction, explication ni guillemets.`;
 
-async function rewritePromptAsGameArtist(settings, userPrompt) {
+// Envoie une consigne de reecriture + le prompt utilisateur, et renvoie le
+// texte produit par le modele avec le cout estime de l'appel.
+async function rewriteWithInstruction(settings, instruction, userPrompt) {
   const data = await postGenerateContent(settings, settings.generateModel, {
-    contents: [{ role: 'user', parts: [{ text: `${GAME_ARTIST_INSTRUCTION}\n\nDescription a reecrire : "${userPrompt}"` }] }],
+    contents: [{ role: 'user', parts: [{ text: `${instruction}\n\nDescription a reecrire : "${userPrompt}"` }] }],
   });
 
   const parts = data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
@@ -124,7 +142,23 @@ async function rewritePromptAsGameArtist(settings, userPrompt) {
   if (!textPart) {
     throw new Error("Le modele n'a pas renvoye de texte pour la reecriture du prompt.");
   }
-  return { prompt: textPart.text.trim(), cost: estimateTextCallCost(data.usageMetadata) };
+  const imageCount = parts.filter((p) => p && p.inlineData && p.inlineData.data).length;
+  return { text: textPart.text, cost: estimateTextCallCost(data.usageMetadata, imageCount) };
+}
+
+async function rewritePromptAsGameArtist(settings, userPrompt) {
+  const { text, cost } = await rewriteWithInstruction(settings, GAME_ARTIST_INSTRUCTION, userPrompt);
+  return { prompt: text.trim(), cost };
+}
+
+// Consigne dediee a l'edition par masque : celle du game artist demande un
+// sujet isole sur fond uni, ce qui pousse le modele a vider le decor dans la
+// zone masquee au lieu d'y integrer l'element.
+const EDIT_ARTIST_INSTRUCTION = `Tu es un game artist professionnel qui retouche une image existante pour un jeu video Unity.\n\n${PROJECT_CONTEXT}\n\nOn va te donner la description d'un element a ajouter ou a remplacer dans une zone precise d'une image existante. Reecris-la en une consigne d'edition detaillee et precise qui decrit uniquement cet element (forme, materiaux, couleurs, eclairage), en respectant le contexte et le style du projet decrits ci-dessus. Precise que l'element doit s'integrer naturellement a l'image existante : meme perspective, meme eclairage, meme technique de rendu. Ne decris ni le reste de l'image, ni un fond, ni un decor, et ne demande pas d'isoler l'element : il s'insere dans l'image telle qu'elle est. Conserve l'intention originale de la description. Reponds uniquement avec la consigne reecrite, en une seule fois, sans introduction, explication ni guillemets.`;
+
+async function rewritePromptForEdit(settings, userPrompt) {
+  const { text, cost } = await rewriteWithInstruction(settings, EDIT_ARTIST_INSTRUCTION, userPrompt);
+  return { prompt: text.trim(), cost };
 }
 
 const CONCEPT_ART_INSTRUCTION = `Tu es un concept artist professionnel specialise en direction artistique pour des jeux video Unity.\n\n${PROJECT_CONTEXT}\n\nOn va te donner une idee a explorer pour ce jeu. Reecris-la en un prompt de generation d'image detaille et precis, oriente concept art d'exploration (ambiance, composition, materiaux, eclairage), en respectant strictement le contexte et le style du projet decrits ci-dessus. Quel que soit le sujet (personnage, creature, objet, batiment, environnement...), precise explicitement dans le prompt qu'il doit etre represente isole sur un fond neutre ou uni, sans scene, decor ni arriere-plan illustre autour, et qu'aucun autre sujet n'apparait. Si le sujet est un personnage ou une creature, precise que l'image doit montrer exactement DEUX vues du meme sujet cote a cote sur ce meme fond : a gauche la vue de FACE, a droite la vue de DOS, a la meme echelle et alignees sur la meme ligne de sol, comme une planche de reference (turnaround) pour la modelisation 3D. Les deux vues doivent etre en pied (de la tete aux pieds, entierement visibles dans le cadre) et en T-pose : debout, jambes droites et legerement ecartees, bras tendus a l'horizontale de chaque cote a hauteur d'epaules, paumes vers le bas, posture neutre et symetrique, sans pose dynamique ni mise en scene. Precise egalement que l'image ne doit contenir aucune annotation, texte, fleche, legende, interface, logo/watermark ni palette de couleurs (aucun nuancier ni vignette de teintes affiche a cote) : uniquement l'illustration du sujet lui-meme. Conserve l'intention originale de la description. Reponds avec le prompt reecrit, en une seule fois, sans introduction, explication ni guillemets, puis termine par une derniere ligne isolee au format exact "FORMAT: X:Y" indiquant le rapport d'image le plus adapte au sujet, choisi uniquement parmi : 1:1, 3:2, 2:3, 3:4, 4:3, 4:5, 5:4, 9:16, 16:9, 21:9. Choisis-le d'apres la forme du sujet : une planche de personnage face + dos cote a cote appelle un format proche du carre (1:1 ou 4:3), un sujet haut et etroit (tour, arbre, statue) un format portrait (3:4 ou 2:3), un decor large ou un batiment etendu un format paysage (16:9 ou 3:2), un objet compact 1:1. Cette ligne FORMAT ne fait pas partie du prompt lui-meme.`;
@@ -148,17 +182,26 @@ function splitAspectRatio(text) {
 }
 
 async function rewritePromptAsConceptArtist(settings, userPrompt) {
-  const data = await postGenerateContent(settings, settings.generateModel, {
-    contents: [{ role: 'user', parts: [{ text: `${CONCEPT_ART_INSTRUCTION}\n\nDescription a reecrire : "${userPrompt}"` }] }],
-  });
+  const { text, cost } = await rewriteWithInstruction(settings, CONCEPT_ART_INSTRUCTION, userPrompt);
+  const { prompt, aspectRatio } = splitAspectRatio(text);
+  return { prompt, aspectRatio, cost };
+}
 
-  const parts = data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
-  const textPart = Array.isArray(parts) ? parts.find((p) => typeof p.text === 'string' && p.text.trim()) : null;
-  if (!textPart) {
-    throw new Error("Le modele n'a pas renvoye de texte pour la reecriture du prompt.");
+// Format supporte le plus proche des proportions d'une image (comparaison en
+// echelle logarithmique, pour que 2:1 et 1:2 soient aussi eloignes de 1:1).
+function closestAspectRatio(width, height) {
+  const target = Math.log(width / height);
+  let best = '1:1';
+  let bestDiff = Infinity;
+  for (const ratio of SUPPORTED_ASPECT_RATIOS) {
+    const [w, h] = ratio.split(':').map(Number);
+    const diff = Math.abs(Math.log(w / h) - target);
+    if (diff < bestDiff) {
+      best = ratio;
+      bestDiff = diff;
+    }
   }
-  const { prompt, aspectRatio } = splitAspectRatio(textPart.text);
-  return { prompt, aspectRatio, cost: estimateTextCallCost(data.usageMetadata) };
+  return best;
 }
 
 // Consigne accompagnant une image de reference : sans elle, le modele reprend
@@ -175,7 +218,7 @@ async function generateImages(settings, params) {
   const parts = referenceImageBase64
     ? [
         { text: STYLE_REFERENCE_INSTRUCTION },
-        { inlineData: { mimeType: 'image/png', data: stripDataUrl(referenceImageBase64) } },
+        { inlineData: toInlineData(referenceImageBase64) },
         { text: `Sujet a generer : ${prompt}` },
       ]
     : [{ text: prompt }];
@@ -199,6 +242,8 @@ async function editImage(settings, params) {
     imageBase64,
     maskBase64,
     editMode = 'inpainting-insert',
+    imageWidth,
+    imageHeight,
   } = params;
 
   if (!imageBase64) throw new Error("Aucune image de base fournie pour l'edition.");
@@ -216,10 +261,10 @@ async function editImage(settings, params) {
 
   const parts = [
     { text: instruction },
-    { inlineData: { mimeType: 'image/png', data: stripDataUrl(imageBase64) } },
+    { inlineData: toInlineData(imageBase64) },
   ];
   if (maskBase64) {
-    parts.push({ inlineData: { mimeType: 'image/png', data: stripDataUrl(maskBase64) } });
+    parts.push({ inlineData: toInlineData(maskBase64) });
   }
 
   const body = {
@@ -227,15 +272,20 @@ async function editImage(settings, params) {
     // Pas de candidateCount : les modeles Gemini Image refusent toute valeur > 1
     // ("multiple candidates is not enabled for this model") et la valeur par
     // defaut (1 candidat) est la seule acceptee.
+    // Sans format explicite, le modele peut renvoyer d'autres proportions que
+    // l'image source, et le resultat serait deforme lors de la fusion.
     generationConfig: {
       responseModalities: ['TEXT', 'IMAGE'],
+      ...(imageWidth && imageHeight
+        ? { imageConfig: { aspectRatio: closestAspectRatio(imageWidth, imageHeight) } }
+        : {}),
     },
   };
 
   return callGenerateContent(settings, settings.editModel, body);
 }
 
-const GeminiClient = { generateImages, editImage, rewritePromptAsGameArtist, rewritePromptAsConceptArtist };
+const GeminiClient = { generateImages, editImage, rewritePromptAsGameArtist, rewritePromptAsConceptArtist, rewritePromptForEdit };
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = GeminiClient;
 } else {

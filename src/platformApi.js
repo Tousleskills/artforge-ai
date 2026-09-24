@@ -34,25 +34,38 @@
   }
 
   function stripDataUrl(dataUrl) {
-    return String(dataUrl).replace(/^data:image\/png;base64,/, '');
+    return String(dataUrl).replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '');
   }
 
+  // Des reglages illisibles levent une erreur plutot que de retomber sur les
+  // defauts : sinon la sauvegarde suivante les ecraserait, cle API comprise.
   async function getSettings() {
     const { Preferences } = getPlugins();
     if (!Preferences) return { ...DEFAULTS };
     const { value } = await Preferences.get({ key: SETTINGS_KEY });
     if (!value) return { ...DEFAULTS };
+    let raw;
     try {
-      return { ...DEFAULTS, ...JSON.parse(value) };
-    } catch {
-      return { ...DEFAULTS };
+      raw = JSON.parse(value);
+    } catch (err) {
+      throw new Error(`Reglages enregistres illisibles (${err.message}).`);
     }
+    return { ...DEFAULTS, ...raw };
   }
 
-  async function persistSettings(settings) {
-    const { Preferences } = getPlugins();
-    const merged = { ...(await getSettings()), ...settings };
-    await Preferences.set({ key: SETTINGS_KEY, value: JSON.stringify(merged) });
+  // Les sauvegardes sont enchainees : chacune relit puis reecrit l'ensemble
+  // des reglages de facon asynchrone, et deux sauvegardes simultanees (ex:
+  // prompt et menu modifies coup sur coup) perdraient sinon l'une des deux.
+  let saveQueue = Promise.resolve();
+
+  function persistSettings(settings) {
+    const run = saveQueue.then(async () => {
+      const { Preferences } = getPlugins();
+      const merged = { ...(await getSettings()), ...settings };
+      await Preferences.set({ key: SETTINGS_KEY, value: JSON.stringify(merged) });
+    });
+    saveQueue = run.catch(() => {});
+    return run;
   }
 
   window.api = {
@@ -71,6 +84,15 @@
           const settings = await getSettings();
           const result = await window.GeminiClient.rewritePromptAsConceptArtist(settings, prompt);
           return { ok: true, prompt: result.prompt, aspectRatio: result.aspectRatio, cost: result.cost };
+        } catch (err) {
+          return { ok: false, prompt, error: err.message || String(err) };
+        }
+      },
+      async rewriteEditPrompt(prompt) {
+        try {
+          const settings = await getSettings();
+          const result = await window.GeminiClient.rewritePromptForEdit(settings, prompt);
+          return { ok: true, prompt: result.prompt, cost: result.cost };
         } catch (err) {
           return { ok: false, prompt, error: err.message || String(err) };
         }
@@ -143,7 +165,11 @@
 
     settings: {
       async get() {
-        return { ok: true, settings: await getSettings() };
+        try {
+          return { ok: true, settings: await getSettings() };
+        } catch (err) {
+          return { ok: false, error: err.message || String(err) };
+        }
       },
       async save(settings) {
         try {

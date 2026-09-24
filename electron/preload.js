@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('api', {
   vertex: {
     rewritePrompt: (prompt) => ipcRenderer.invoke('vertex:rewritePrompt', { prompt }),
     rewriteConceptPrompt: (prompt) => ipcRenderer.invoke('vertex:rewriteConceptPrompt', { prompt }),
+    rewriteEditPrompt: (prompt) => ipcRenderer.invoke('vertex:rewriteEditPrompt', { prompt }),
     generate: (params) => ipcRenderer.invoke('vertex:generate', params),
     edit: (params) => ipcRenderer.invoke('vertex:edit', params),
   },

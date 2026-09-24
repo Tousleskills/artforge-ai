@@ -39,10 +39,12 @@ async function pixelateForStyle(dataUrl, gridSize = 64) {
 // Reduit une image avant de l'envoyer a l'API : une photo de reference en
 // pleine resolution serait facturee en tokens d'entree sans rien apporter,
 // le style d'un rendu se lisant tres bien a cette taille.
+// Le resultat est toujours re-encode en PNG, meme sans reduction : la
+// persistance (fichier .png) et l'API attendent ce format, un JPEG ou un
+// WebP garde tel quel serait corrompu a l'enregistrement.
 async function downscaleToDataUrl(dataUrl, maxDim = 1024) {
   const img = await loadImageFromDataUrl(dataUrl);
   const scale = Math.min(maxDim / img.width, maxDim / img.height, 1);
-  if (scale === 1) return dataUrl;
 
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(img.width * scale));
@@ -64,4 +66,9 @@ function readFileAsDataUrl(file) {
   });
 }
 
-window.ImageUtils = { loadImageFromDataUrl, pixelateForStyle, downscaleToDataUrl, readFileAsDataUrl };
+// Re-encode une image en PNG sans la reduire.
+function toPngDataUrl(dataUrl) {
+  return downscaleToDataUrl(dataUrl, Infinity);
+}
+
+window.ImageUtils = { loadImageFromDataUrl, pixelateForStyle, downscaleToDataUrl, toPngDataUrl, readFileAsDataUrl };

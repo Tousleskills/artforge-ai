@@ -106,12 +106,25 @@ public class DownloadsPlugin extends Plugin {
         }
     }
 
+    // Comme MediaStore sur Android 10+, ne jamais ecraser un fichier existant :
+    // "artwork.png" devient "artwork (1).png", "artwork (2).png"...
+    private static File uniqueFile(File dir, String fileName) {
+        File file = new File(dir, fileName);
+        int dot = fileName.lastIndexOf('.');
+        String base = dot > 0 ? fileName.substring(0, dot) : fileName;
+        String ext = dot > 0 ? fileName.substring(dot) : "";
+        for (int i = 1; file.exists(); i++) {
+            file = new File(dir, base + " (" + i + ")" + ext);
+        }
+        return file;
+    }
+
     private void saveLegacy(PluginCall call, String base64, String fileName) {
         try {
             byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
             File downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
             if (!downloadsDir.exists()) downloadsDir.mkdirs();
-            File file = new File(downloadsDir, fileName);
+            File file = uniqueFile(downloadsDir, fileName);
             try (FileOutputStream out = new FileOutputStream(file)) {
                 out.write(bytes);
             }

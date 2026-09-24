@@ -69,6 +69,19 @@
     window.api.image.saveLast(activeImageSlot, canvas.exportFlattenedPNG()).catch(() => {});
   }
 
+  // Resultat arrive pour un onglet qui n'etait plus affiche (l'utilisateur a
+  // change d'onglet pendant la generation) : garde en memoire jusqu'au retour
+  // sur cet onglet, le temps que son enregistrement sur disque se termine.
+  const pendingSlotImages = {};
+
+  // Selectionne une valeur restauree seulement si l'option existe encore (un
+  // style renomme ou retire laisserait sinon le menu vide, sans aucun style).
+  function setSelectIfExists(select, value) {
+    if (!value || !Array.from(select.options).some((o) => o.value === value)) return false;
+    select.value = value;
+    return true;
+  }
+
   // ---------- Style et palette ----------
 
   const PALETTE_COLS = 6;
@@ -182,7 +195,7 @@
       getSelectedPalette,
       buildStyleAndPaletteSuffix,
       renderPreview,
-      setPaletteValue: (v) => { paletteSelect.value = v; },
+      setPaletteValue: (v) => setSelectIfExists(paletteSelect, v),
     };
   }
 
@@ -215,6 +228,14 @@
   async function rewriteWithGameArtist(prompt) {
     if (!prompt) return { prompt, cost: 0 };
     const result = await window.api.vertex.rewritePrompt(prompt);
+    return result.ok ? { prompt: result.prompt, cost: result.cost || 0 } : { prompt, cost: 0 };
+  }
+
+  // Reecrit une consigne d'edition (ajout/remplacement dans la zone masquee)
+  // en conservant le decor existant, contrairement a la reecriture de sprite.
+  async function rewriteForEdit(prompt) {
+    if (!prompt) return { prompt, cost: 0 };
+    const result = await window.api.vertex.rewriteEditPrompt(prompt);
     return result.ok ? { prompt: result.prompt, cost: result.cost || 0 } : { prompt, cost: 0 };
   }
 
@@ -275,10 +296,25 @@
 
   // ---------- Undo / redo (raccourcis clavier uniquement) ----------
 
+  // Dans un champ de saisie, Ctrl+Z / Ctrl+Y doivent annuler la frappe (comportement
+  // natif du champ), pas l'image du canevas.
+  function isTextField(el) {
+    return el instanceof HTMLTextAreaElement
+      || (el instanceof HTMLInputElement && el.type !== 'range')
+      || (el instanceof HTMLElement && el.isContentEditable);
+  }
+
   window.addEventListener('keydown', (e) => {
-    if (!e.ctrlKey) return;
-    if (e.key === 'z') { canvas.undo(); syncCanvasUi(); e.preventDefault(); }
-    if (e.key === 'y') { canvas.redo(); syncCanvasUi(); e.preventDefault(); }
+    if (!e.ctrlKey || isTextField(e.target)) return;
+    const key = e.key.toLowerCase();
+    if (key !== 'z' && key !== 'y') return;
+    e.preventDefault();
+    const isRedo = key === 'y' || e.shiftKey;
+    const changed = isRedo ? canvas.redo() : canvas.undo();
+    if (!changed) return;
+    syncCanvasUi();
+    // Sinon, au prochain demarrage, l'image restauree serait celle d'avant l'annulation.
+    persistLastImage();
   });
 
   // ---------- Onglets IA ----------
@@ -297,17 +333,26 @@
   // Chaque onglet de generation garde sa propre derniere image : en changeant
   // d'onglet, on recharge celle du nouvel onglet plutot que de laisser le
   // canevas partage afficher le resultat de l'autre onglet.
+  // L'historique undo/redo est vide a chaque changement d'onglet : il ne
+  // decrit que l'image de l'onglet courant, sans quoi Ctrl+Z ferait
+  // reapparaitre l'image de l'autre onglet (puis l'enregistrerait ici).
   async function switchToImageSlot(slot) {
     if (slot === activeImageSlot) return;
     activeImageSlot = slot;
     try {
-      const result = await window.api.image.loadLast(slot);
-      if (result.ok && result.dataUrl) {
-        const loaded = await ImageUtils.loadImageFromDataUrl(result.dataUrl);
-        canvas.loadSingleImage(loaded);
-      } else {
-        canvas.newCanvas(1024, 1024, 'transparent');
+      let dataUrl = pendingSlotImages[slot];
+      delete pendingSlotImages[slot];
+      if (!dataUrl) {
+        const result = await window.api.image.loadLast(slot);
+        dataUrl = result.ok ? result.dataUrl : null;
       }
+      const loaded = dataUrl ? await ImageUtils.loadImageFromDataUrl(dataUrl) : null;
+      // Clics rapides sur les onglets : un chargement plus lent ne doit pas
+      // afficher l'image d'un onglet qui n'est deja plus actif.
+      if (activeImageSlot !== slot) return;
+      if (loaded) canvas.loadSingleImage(loaded);
+      else canvas.newCanvas(1024, 1024, 'transparent');
+      canvas.clearHistory();
       syncCanvasUi();
     } catch {
       // Pas grave si le chargement echoue : le canevas garde son etat actuel.
@@ -377,7 +422,6 @@
 
       setStatus(statusEl, rewriteLabel, null);
       btn.disabled = true;
-      activeImageSlot = imageSlot;
 
       try {
         const rewrite = await rewritePrompt(prompt);
@@ -396,10 +440,18 @@
         if (result.images.length === 0) { setStatus(statusEl, 'Aucune image renvoyee.', 'error'); return; }
 
         const dataUrl = await applyStylePostProcessing(result.images[0], stylePanel);
-        const loaded = await ImageUtils.loadImageFromDataUrl(dataUrl);
-        canvas.loadSingleImage(loaded);
-        syncCanvasUi();
-        persistLastImage();
+        // L'onglet d'origine est fige au clic : si l'utilisateur est passe sur
+        // l'autre onglet de generation entre-temps, le resultat ne doit ni
+        // remplacer son image ni etre enregistre dans son slot.
+        if (activeImageSlot === imageSlot) {
+          const loaded = await ImageUtils.loadImageFromDataUrl(dataUrl);
+          canvas.loadSingleImage(loaded);
+          syncCanvasUi();
+          persistLastImage();
+        } else {
+          pendingSlotImages[imageSlot] = dataUrl;
+          await window.api.image.saveLast(imageSlot, await ImageUtils.toPngDataUrl(dataUrl));
+        }
         const totalCost = rewrite.cost + (result.cost || 0);
         const chosenFormat = rewrite.aspectRatio ? `format ${rewrite.aspectRatio}, ` : '';
         setStatus(statusEl, `${successLabel} (${chosenFormat}${formatCost(totalCost)} estime)`, 'success');
@@ -452,21 +504,34 @@
     if (!canvas.hasMask()) { setStatus(statusEl, "Peignez d'abord une zone avec le bouton Peindre le masque.", 'error'); return; }
     if (editMode === 'inpainting-insert' && !prompt) { setStatus(statusEl, 'Veuillez decrire ce qui doit apparaitre.', 'error'); return; }
 
+    // Style et palette de l'onglet dont vient l'image editee. Avec une image de
+    // reference (Concept), le menu Style est desactive : pas de texte de style.
+    const isConcept = activeImageSlot === 'concept';
+    const stylePanel = isConcept ? conceptStylePanel : genStylePanel;
+    const skipStyle = isConcept && !!conceptReferenceImage;
+
     resultsEl.innerHTML = '';
-    setStatus(statusEl, 'Reecriture du prompt (game artist)...', null);
     document.getElementById('btn-apply-edit').disabled = true;
 
     try {
-      const rewrite = await rewriteWithGameArtist(prompt);
+      // En mode suppression, le prompt nomme juste l'element a retirer : le
+      // reecrire en description detaillee rendrait la consigne incoherente.
+      let rewrite = { prompt, cost: 0 };
+      if (editMode === 'inpainting-insert') {
+        setStatus(statusEl, 'Reecriture du prompt (game artist)...', null);
+        rewrite = await rewriteForEdit(prompt);
+      }
       setStatus(statusEl, 'Edition en cours...', null);
       const { dataUrl: baseImage, apiWidth, apiHeight } = canvas.exportForApi(1024);
       const maskImage = canvas.exportMaskForApi(apiWidth, apiHeight);
-      const fullPrompt = rewrite.prompt + genStylePanel.buildStyleAndPaletteSuffix();
+      const fullPrompt = rewrite.prompt + stylePanel.buildStyleAndPaletteSuffix({ skipStyle });
 
       const result = await window.api.vertex.edit({
         prompt: fullPrompt,
         imageBase64: baseImage,
         maskBase64: maskImage,
+        imageWidth: apiWidth,
+        imageHeight: apiHeight,
         editMode,
       });
       if (!result.ok) { setStatus(statusEl, result.error, 'error'); return; }
@@ -476,13 +541,19 @@
       setStatus(statusEl, `${result.images.length} resultat(s) (${formatCost(totalCost)} estime). Cliquez pour appliquer sur la zone masquee.`, 'success');
 
       for (const rawDataUrl of result.images) {
-        const dataUrl = await applyStylePostProcessing(rawDataUrl, genStylePanel);
+        const dataUrl = await applyStylePostProcessing(rawDataUrl, stylePanel);
         const thumb = document.createElement('div');
         thumb.className = 'result-thumb';
         const img = document.createElement('img');
         img.src = dataUrl;
         thumb.appendChild(img);
         thumb.addEventListener('click', async () => {
+          // Le masque est efface apres chaque application (ou changement
+          // d'image) : fusionner sans masque ne changerait rien.
+          if (!canvas.hasMask()) {
+            toast('Le masque a ete efface : repeignez la zone puis relancez l\'edition.', true);
+            return;
+          }
           try {
             const loaded = await ImageUtils.loadImageFromDataUrl(dataUrl);
             canvas.mergeMaskedResult(loaded);
@@ -509,7 +580,11 @@
 
   async function openSettingsModal() {
     const result = await window.api.settings.get();
-    const settings = (result && result.settings) || {};
+    if (!result || !result.ok) {
+      toast((result && result.error) || 'Impossible de lire les parametres.', true);
+      return;
+    }
+    const settings = result.settings || {};
     document.getElementById('set-api-key').value = settings.apiKey || '';
     document.getElementById('set-generate-model').value = settings.generateModel || '';
     document.getElementById('set-edit-model').value = settings.editModel || '';
@@ -584,10 +659,16 @@
 
   // ---------- Telechargement ----------
 
+  // { ok: false } sans "error" signifie que l'utilisateur a annule.
   document.getElementById('btn-export-png').addEventListener('click', async () => {
-    const dataUrl = canvas.exportFlattenedPNG();
-    const result = await window.api.file.exportPng({ dataUrl, suggestedName: 'artwork.png' });
-    if (result.ok) toast(`Image telechargee : ${result.path}`);
+    try {
+      const dataUrl = canvas.exportFlattenedPNG();
+      const result = await window.api.file.exportPng({ dataUrl, suggestedName: 'artwork.png' });
+      if (result.ok) toast(`Image telechargee : ${result.path}`);
+      else if (result.error) toast(`Echec du telechargement : ${result.error}`, true);
+    } catch (err) {
+      toast(`Echec du telechargement : ${err.message || err}`, true);
+    }
   });
 
   // ---------- Recentrage ----------
@@ -600,11 +681,15 @@
   // ---------- Initialisation ----------
 
   async function restoreLastImage() {
+    const slot = activeImageSlot;
     try {
-      const result = await window.api.image.loadLast(activeImageSlot);
+      const result = await window.api.image.loadLast(slot);
       if (!result.ok || !result.dataUrl) return;
       const loaded = await ImageUtils.loadImageFromDataUrl(result.dataUrl);
+      // L'utilisateur a pu changer d'onglet pendant le chargement.
+      if (activeImageSlot !== slot) return;
       canvas.loadSingleImage(loaded);
+      canvas.clearHistory();
       syncCanvasUi();
     } catch {
       // Pas grave si la restauration echoue : on demarre juste avec un canvas vide.
@@ -633,20 +718,21 @@
   // Mode d'edition), puis persiste chaque changement ulterieur.
   async function restoreUiSettings() {
     const result = await window.api.settings.get();
-    const s = (result && result.settings) || {};
+    if (result && !result.ok) toast(result.error || 'Impossible de lire les parametres.', true);
+    const s = (result && result.ok && result.settings) || {};
 
     bindPersistedInput('gen-prompt', 'genPrompt', s.genPrompt);
     bindPersistedInput('concept-prompt', 'conceptPrompt', s.conceptPrompt);
     bindPersistedInput('edit-prompt', 'editPrompt', s.editPrompt);
 
-    if (s.genStyle) document.getElementById('gen-style').value = s.genStyle;
-    if (s.genAspect) document.getElementById('gen-aspect').value = s.genAspect;
-    if (s.conceptStyle) document.getElementById('concept-style').value = s.conceptStyle;
-    if (s.editMode) document.getElementById('edit-mode').value = s.editMode;
+    setSelectIfExists(document.getElementById('gen-style'), s.genStyle);
+    setSelectIfExists(document.getElementById('gen-aspect'), s.genAspect);
+    setSelectIfExists(document.getElementById('concept-style'), s.conceptStyle);
+    setSelectIfExists(document.getElementById('edit-mode'), s.editMode);
 
-    genStylePanel.setPaletteValue(s.genPalette || 'automne');
+    if (!genStylePanel.setPaletteValue(s.genPalette)) genStylePanel.setPaletteValue('automne');
     genStylePanel.renderPreview();
-    conceptStylePanel.setPaletteValue(s.conceptPalette || 'automne');
+    if (!conceptStylePanel.setPaletteValue(s.conceptPalette)) conceptStylePanel.setPaletteValue('automne');
     conceptStylePanel.renderPreview();
 
     bindPersistedSelect('gen-style', 'genStyle');
@@ -659,11 +745,16 @@
 
   // Une image de reference effacee est persistee comme fichier vide : on ne
   // restaure que si le fichier contient vraiment des donnees.
+  // Le decodage verifie aussi le fichier : une reference enregistree par une
+  // ancienne version (JPEG mal converti) ne doit pas partir corrompue a l'API.
   async function restoreConceptReference() {
     try {
       const result = await window.api.image.loadLast('concept-ref');
       const dataUrl = result.ok ? result.dataUrl : null;
-      if (dataUrl && dataUrl.length > 'data:image/png;base64,'.length) conceptReferenceImage = dataUrl;
+      if (dataUrl && dataUrl.length > 'data:image/png;base64,'.length) {
+        await ImageUtils.loadImageFromDataUrl(dataUrl);
+        conceptReferenceImage = dataUrl;
+      }
     } catch {
       // Pas grave : on demarre simplement sans image de reference.
     }

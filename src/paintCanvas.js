@@ -231,18 +231,26 @@ class PaintCanvas {
     this.redoStack = [];
   }
 
+  // Renvoient true si l'image a change (false si l'historique etait vide).
   undo() {
-    if (!this.undoStack.length) return;
+    if (!this.undoStack.length) return false;
     this.redoStack.push(this._snapshot());
     trimSnapshotStack(this.redoStack);
     this._restore(this.undoStack.pop());
+    return true;
   }
 
   redo() {
-    if (!this.redoStack.length) return;
+    if (!this.redoStack.length) return false;
     this.undoStack.push(this._snapshot());
     trimSnapshotStack(this.undoStack);
     this._restore(this.redoStack.pop());
+    return true;
+  }
+
+  clearHistory() {
+    this.undoStack = [];
+    this.redoStack = [];
   }
 
   // ---------- Masque IA ----------

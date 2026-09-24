@@ -29,20 +29,38 @@ function getSettingsPath() {
   return path.join(baseDir, 'settings.json');
 }
 
+// Un fichier absent donne les valeurs par defaut, mais un fichier illisible
+// (ex: virgule en trop apres une edition a la main) leve une erreur : le
+// remplacer silencieusement par les defauts ferait croire a une cle absente,
+// et la sauvegarde suivante ecraserait le fichier et la cle qu'il contient.
 function loadSettings() {
   const settingsPath = getSettingsPath();
   if (!fs.existsSync(settingsPath)) return { ...DEFAULTS };
+  let raw;
   try {
-    const raw = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
-    return { ...DEFAULTS, ...raw };
-  } catch {
-    return { ...DEFAULTS };
+    raw = JSON.parse(fs.readFileSync(settingsPath, 'utf-8'));
+  } catch (err) {
+    throw new Error(`Le fichier settings.json est invalide (${err.message}). Corrigez-le puis redemarrez l'application.`);
   }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error("Le fichier settings.json est invalide (un objet JSON est attendu). Corrigez-le puis redemarrez l'application.");
+  }
+  return { ...DEFAULTS, ...raw };
 }
 
+// Les valeurs viennent du renderer via IPC : seules les cles connues, de type
+// texte, sont retenues. Ecriture dans un fichier temporaire puis renommage,
+// pour qu'une coupure pendant l'ecriture ne laisse jamais un fichier tronque.
 function saveSettings(settings) {
-  const merged = { ...DEFAULTS, ...loadSettings(), ...settings };
-  fs.writeFileSync(getSettingsPath(), JSON.stringify(merged, null, 2));
+  const patch = {};
+  for (const key of Object.keys(DEFAULTS)) {
+    if (settings && typeof settings[key] === 'string') patch[key] = settings[key];
+  }
+  const merged = { ...loadSettings(), ...patch };
+  const settingsPath = getSettingsPath();
+  const tmpPath = `${settingsPath}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(merged, null, 2));
+  fs.renameSync(tmpPath, settingsPath);
 }
 
 // La derniere image generee vit a cote de settings.json, pour la meme
@@ -66,7 +84,7 @@ function getLastImagePath(slot) {
 }
 
 function saveLastImage(slot, dataUrl) {
-  const base64 = String(dataUrl).replace(/^data:image\/png;base64,/, '');
+  const base64 = String(dataUrl).replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '');
   fs.writeFileSync(getLastImagePath(slot), Buffer.from(base64, 'base64'));
 }
 
